@@ -7,7 +7,7 @@ import {
 	serialize_enabled_media_types,
 	type MediaType,
 	type NotificationPreferences
-} from '$lib/utils';
+} from '#lib/utils.ts';
 
 function getNotificationPreferencesFromForm(formData: FormData): NotificationPreferences {
 	const preferences = normalize_notification_preferences(null);

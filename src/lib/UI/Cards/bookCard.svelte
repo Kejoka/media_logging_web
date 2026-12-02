@@ -1,15 +1,15 @@
 <script lang="ts">
-	import type { mediaObject } from '$lib/dbUtils';
+	import type { mediaObject } from '#lib/dbUtils.ts';
 	import { createEventDispatcher, onMount } from 'svelte';
-	import StarRating from '$lib/UI/Stars_modified/Stars.svelte';
-	import RatingPickerModal from '$lib/UI/Stars_modified/RatingPickerModal.svelte';
-	import EditNoteIcon from '$lib/Icons/edit_note.svelte';
-	import DeleteIcon from '$lib/Icons/delete.svelte';
-	import InfoIcon from '$lib/Icons/info.svelte';
-	import GroupIcon from '$lib/Icons/group.svelte';
-	import RateReviewIcon from '$lib/Icons/rate_review.svelte';
-	import RepeatIcon from '$lib/Icons/repeat.svelte';
-	import { decodeReviewNotes } from '$lib/reviewNotes';
+	import StarRating from '#lib/UI/Stars_modified/Stars.svelte';
+	import RatingPickerModal from '#lib/UI/Stars_modified/RatingPickerModal.svelte';
+	import EditNoteIcon from '#lib/Icons/edit_note.svelte';
+	import DeleteIcon from '#lib/Icons/delete.svelte';
+	import InfoIcon from '#lib/Icons/info.svelte';
+	import GroupIcon from '#lib/Icons/group.svelte';
+	import RateReviewIcon from '#lib/Icons/rate_review.svelte';
+	import RepeatIcon from '#lib/Icons/repeat.svelte';
+	import { decodeReviewNotes } from '#lib/reviewNotes.ts';
 	const dispatch = createEventDispatcher();
 	export let medium: mediaObject;
 	export let config: any;

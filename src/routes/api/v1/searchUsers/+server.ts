@@ -1,4 +1,4 @@
-import { delay } from '$lib/utils';
+import { delay } from '#lib/utils.ts';
 import type { RequestEvent } from './$types';
 
 const RETRIES = 3;

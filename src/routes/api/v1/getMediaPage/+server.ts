@@ -1,6 +1,6 @@
-import { PAGE_SIZE } from '$lib/utils.js';
-import { isMediaType } from '$lib/utils.js';
-import type { SortingMethod } from '$lib/types';
+import { PAGE_SIZE } from '#lib/utils.js';
+import { isMediaType } from '#lib/utils.js';
+import type { SortingMethod } from '#lib/types.ts';
 
 const SORTING_METHODS: readonly SortingMethod[] = [
 	'date_added_desc',

@@ -1,6 +1,6 @@
 import { writable } from 'svelte/store';
-import type { SortingMethod } from '$lib/types';
-import { MEDIA_TYPE_ORDER, type MediaType } from '$lib/utils';
+import type { SortingMethod } from '#lib/types.ts';
+import { MEDIA_TYPE_ORDER, type MediaType } from '#lib/utils.ts';
 
 const is_client = typeof window !== 'undefined';
 

@@ -1,5 +1,5 @@
-import { recalculateRewatchForMedium } from '$lib/server/rewatch';
-import { format_music_genres } from '$lib/utils.js';
+import { recalculateRewatchForMedium } from '#lib/server/rewatch.ts';
+import { format_music_genres } from '#lib/utils.js';
 
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ request, locals: { supabase, safeGetSession } }) {

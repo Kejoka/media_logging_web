@@ -1,4 +1,4 @@
-import { currentReleaseNote } from '$lib/releaseNotes';
+import { currentReleaseNote } from '#lib/releaseNotes.ts';
 
 export async function POST({ locals: { supabase, safeGetSession } }) {
 	const { session } = await safeGetSession();

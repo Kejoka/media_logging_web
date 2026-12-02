@@ -3,20 +3,21 @@ import {
 	PRIVATE_IGDB_SECRET,
 	PRIVATE_IGDB_TOKEN,
 	PRIVATE_TMDB_V3_KEY,
-	PRIVATE_GOOGLE_BOOKS_KEY
-} from '$env/static/private';
-import { env as privateEnv } from '$env/dynamic/private';
-import { PUBLIC_IGDB_SUPABASE } from '$env/static/public';
-import type { mediaObject, MovieResult, TvResult } from '$lib/dbUtils.js';
-import movieGenres from '$lib/movieGenres.js';
-import tvGenres from '$lib/tvGenres.js';
-import { delay, format_music_genres } from '$lib/utils.js';
+	PRIVATE_GOOGLE_BOOKS_KEY,
+	PRIVATE_OPENLIBRARY_CONTACT_EMAIL,
+	PRIVATE_MUSICBRAINZ_CONTACT
+} from '$app/env/private';
+import { PUBLIC_IGDB_SUPABASE } from '$app/env/public';
+import type { mediaObject, MovieResult, TvResult } from '#lib/dbUtils.js';
+import movieGenres from '#lib/movieGenres.js';
+import tvGenres from '#lib/tvGenres.js';
+import { delay, format_music_genres } from '#lib/utils.js';
 import { CoverArtArchiveApi, MusicBrainzApi } from 'musicbrainz-api';
 
 const RETRIES: number = 3;
-const OPENLIBRARY_CONTACT_EMAIL = privateEnv.PRIVATE_OPENLIBRARY_CONTACT_EMAIL;
+const OPENLIBRARY_CONTACT_EMAIL = PRIVATE_OPENLIBRARY_CONTACT_EMAIL;
 const MUSICBRAINZ_CONTACT =
-	privateEnv.PRIVATE_MUSICBRAINZ_CONTACT || OPENLIBRARY_CONTACT_EMAIL || 'media-logging-web';
+	PRIVATE_MUSICBRAINZ_CONTACT || OPENLIBRARY_CONTACT_EMAIL || 'media-logging-web';
 const musicBrainzApi = new MusicBrainzApi({
 	appName: 'media-logging-web',
 	appVersion: import.meta.env.VITE_APP_VERSION || '0.0.1',

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import UserFollow from '$lib/Icons/user_follow.svelte';
-	import UserUnfollow from '$lib/Icons/user_unfollow.svelte';
+	import UserFollow from '#lib/Icons/user_follow.svelte';
+	import UserUnfollow from '#lib/Icons/user_unfollow.svelte';
 	import { onMount } from 'svelte';
 
 	let { isOpen = $bindable(false) }: { isOpen?: boolean } = $props();

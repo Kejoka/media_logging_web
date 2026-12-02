@@ -1,8 +1,8 @@
 <script lang="ts">
-	import CardList from '$lib/UI/Cards/cardList.svelte';
-	import YearBar from '$lib/UI/yearBar.svelte';
-	import { getYears, type mediaObject, type tvSeason } from '$lib/dbUtils.js';
-	import WheelDatePicker from '$lib/UI/WheelDatePicker.svelte';
+	import CardList from '#lib/UI/Cards/cardList.svelte';
+	import YearBar from '#lib/UI/yearBar.svelte';
+	import { getYears, type mediaObject, type tvSeason } from '#lib/dbUtils.js';
+	import WheelDatePicker from '#lib/UI/WheelDatePicker.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import { online_status } from '../../stores/onlineStatus';
@@ -22,11 +22,11 @@
 		STATS_PAGE_SIZE,
 		get_media_type_display_label,
 		get_ui_mode_label_from_code
-	} from '$lib/utils';
-	import { pushToast } from '$lib/stores/toast';
-	import type { SortingMethod, UserChallenge } from '$lib/types';
-	import MediaSelectionBar from '$lib/UI/mediaSelectionBar.svelte';
-	import ModeSelectionBar from '$lib/UI/modeSelectionBar.svelte';
+	} from '#lib/utils.ts';
+	import { pushToast } from '#lib/stores/toast.ts';
+	import type { SortingMethod, UserChallenge } from '#lib/types.ts';
+	import MediaSelectionBar from '#lib/UI/mediaSelectionBar.svelte';
+	import ModeSelectionBar from '#lib/UI/modeSelectionBar.svelte';
 	export let data;
 	let {
 		session,

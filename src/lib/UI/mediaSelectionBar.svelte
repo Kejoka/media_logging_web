@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Book from '$lib/Icons/book.svelte';
-	import Tv from '$lib/Icons/tv.svelte';
-	import Movie from '$lib/Icons/movie.svelte';
-	import Controller from '$lib/Icons/controller.svelte';
-	import Music from '$lib/Icons/music.svelte';
-	import Sort from '$lib/Icons/sort.svelte';
-	import type { SortingMethod } from '$lib/types';
-	import { type MediaType } from '$lib/utils';
+	import Book from '#lib/Icons/book.svelte';
+	import Tv from '#lib/Icons/tv.svelte';
+	import Movie from '#lib/Icons/movie.svelte';
+	import Controller from '#lib/Icons/controller.svelte';
+	import Music from '#lib/Icons/music.svelte';
+	import Sort from '#lib/Icons/sort.svelte';
+	import type { SortingMethod } from '#lib/types.ts';
+	import { type MediaType } from '#lib/utils.ts';
 
 	export let current_medium: MediaType;
 	export let active_media_types: MediaType[];

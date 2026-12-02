@@ -1,4 +1,4 @@
-import { recalculateRewatchForMedium } from '$lib/server/rewatch';
+import { recalculateRewatchForMedium } from '#lib/server/rewatch.ts';
 
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ request, locals: { supabase, safeGetSession } }) {

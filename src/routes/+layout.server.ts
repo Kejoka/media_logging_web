@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { normalize_enabled_media_types } from '$lib/utils';
+import { normalize_enabled_media_types } from '#lib/utils.ts';
 
 export const load: LayoutServerLoad = async ({ locals: { safeGetSession, supabase }, cookies }) => {
 	const { session, user } = await safeGetSession();

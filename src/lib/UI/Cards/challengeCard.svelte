@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import type { mediaObject } from '$lib/dbUtils';
-	import type { ChallengeTemplate, UserChallenge } from '$lib/types';
-	import { CHALLENGE_TEMPLATES } from '$lib/types';
+	import type { mediaObject } from '#lib/dbUtils.ts';
+	import type { ChallengeTemplate, UserChallenge } from '#lib/types.ts';
+	import { CHALLENGE_TEMPLATES } from '#lib/types.ts';
 
 	export let media_data: mediaObject[];
 	export let current_medium: string;

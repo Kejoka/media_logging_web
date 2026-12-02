@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { decodeReviewNotes, encodeReviewNotes, type ReviewNoteBubble } from '$lib/reviewNotes';
+	import { decodeReviewNotes, encodeReviewNotes, type ReviewNoteBubble } from '#lib/reviewNotes.ts';
 
 	export let value: string | null | undefined = '';
 	export let focusBubbleIndex: number | null = null;

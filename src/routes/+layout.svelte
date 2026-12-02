@@ -4,18 +4,18 @@
 	import { onMount } from 'svelte';
 	import { browser, dev } from '$app/environment';
 	import { page } from '$app/state';
-	import Account from '$lib/Icons/account.svelte';
-	import Back from '$lib/Icons/back.svelte';
-	import Icon from '$lib/Icons/Icon.svelte';
-	import UserFollow from '$lib/Icons/user_follow.svelte';
-	import UserUnfollow from '$lib/Icons/user_unfollow.svelte';
-	import Group from '$lib/Icons/group.svelte';
-	import Notifications from '$lib/Icons/notifications.svelte';
-	import NotificationsUnread from '$lib/Icons/notifications_unread.svelte';
-	import NotificationPanel from '$lib/UI/NotificationPanel.svelte';
-	import FollowerPanel from '$lib/UI/FollowerPanel.svelte';
-	import ReleaseNotice from '$lib/UI/ReleaseNotice.svelte';
-	import { dismissToast, pushToast, toastMessages } from '$lib/stores/toast';
+	import Account from '#lib/Icons/account.svelte';
+	import Back from '#lib/Icons/back.svelte';
+	import Icon from '#lib/Icons/Icon.svelte';
+	import UserFollow from '#lib/Icons/user_follow.svelte';
+	import UserUnfollow from '#lib/Icons/user_unfollow.svelte';
+	import Group from '#lib/Icons/group.svelte';
+	import Notifications from '#lib/Icons/notifications.svelte';
+	import NotificationsUnread from '#lib/Icons/notifications_unread.svelte';
+	import NotificationPanel from '#lib/UI/NotificationPanel.svelte';
+	import FollowerPanel from '#lib/UI/FollowerPanel.svelte';
+	import ReleaseNotice from '#lib/UI/ReleaseNotice.svelte';
+	import { dismissToast, pushToast, toastMessages } from '#lib/stores/toast.ts';
 	import {
 		enabled_media_types,
 		is_account_page,
@@ -25,7 +25,7 @@
 		is_profile_root_page,
 		route_profile_username
 	} from '../stores/uiState';
-	import { MEDIA_TYPE_ORDER, MODAL_SPACING, normalize_enabled_media_types } from '$lib/utils';
+	import { MEDIA_TYPE_ORDER, MODAL_SPACING, normalize_enabled_media_types } from '#lib/utils.ts';
 
 	let { data, children } = $props();
 	let { supabase, session, user, ownProfileUsername, ownProfileEnabledMediaTypes } = $derived(data);

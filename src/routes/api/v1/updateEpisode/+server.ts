@@ -1,4 +1,4 @@
-import { delay } from '$lib/utils.js';
+import { delay } from '#lib/utils.js';
 
 const RETRIES: number = 3;
 

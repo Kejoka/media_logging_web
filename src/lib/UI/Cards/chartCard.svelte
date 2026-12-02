@@ -14,8 +14,8 @@
 		Filler,
 		type ChartConfiguration
 	} from 'chart.js';
-	import type { mediaObject } from '$lib/dbUtils';
-	import { format_music_genres } from '$lib/utils';
+	import type { mediaObject } from '#lib/dbUtils.ts';
+	import { format_music_genres } from '#lib/utils.ts';
 	import distinctColors from 'distinct-colors';
 
 	ChartJS.register(

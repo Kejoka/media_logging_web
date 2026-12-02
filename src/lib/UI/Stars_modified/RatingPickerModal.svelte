@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher, onDestroy } from 'svelte';
 	import Star from './Star.svelte';
-	import NoteBubbleEditor from '$lib/UI/NoteBubbleEditor.svelte';
+	import NoteBubbleEditor from '#lib/UI/NoteBubbleEditor.svelte';
 
 	export let open = false;
 	export let score = 0;

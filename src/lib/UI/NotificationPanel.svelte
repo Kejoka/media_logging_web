@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { type mediaObject } from '$lib/dbUtils';
+	import { type mediaObject } from '#lib/dbUtils.ts';
 	import NotificationItem from './NotificationItem.svelte';
-	import { pushToast } from '$lib/stores/toast';
+	import { pushToast } from '#lib/stores/toast.ts';
 
 	let {
 		isOpen = $bindable(false),

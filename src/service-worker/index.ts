@@ -1,14 +1,17 @@
 /// <reference types="@sveltejs/kit" />
 
 // @ts-nocheck
-import { build, files, version } from '$service-worker';
+import { assets, immutable, prerendered } from '$app/manifest';
+import { version } from '$app/env';
+import { resolve } from '$app/paths';
 
 // Create a unique cache name for this deployment
 const CACHE = `cache-${version}`;
 
 const ASSETS = [
-	...build, // the app itself
-	...files // everything in `static`
+	...immutable.map(({ path }) => path),
+	...assets.map(({ path }) => resolve(path)),
+	...prerendered.map(({ path }) => resolve(path))
 ];
 
 self.addEventListener('install', (event) => {

@@ -2,7 +2,7 @@ import {
 	isMediaType,
 	normalize_notification_preferences,
 	type NotificationPreferences
-} from '$lib/utils';
+} from '#lib/utils.ts';
 
 function shouldShowAddActivity(
 	activity: {

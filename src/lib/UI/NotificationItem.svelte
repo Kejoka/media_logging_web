@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { pushToast } from '$lib/stores/toast';
+	import { pushToast } from '#lib/stores/toast.ts';
 
 	type NotificationItemType = {
 		id: string | number;

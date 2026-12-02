@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Backlog from '$lib/Icons/backlog.svelte';
-	import Shelf from '$lib/Icons/shelf.svelte';
-	import Stats from '$lib/Icons/stats.svelte';
+	import Backlog from '#lib/Icons/backlog.svelte';
+	import Shelf from '#lib/Icons/shelf.svelte';
+	import Stats from '#lib/Icons/stats.svelte';
 
 	export let current_mode: number;
 	export let onSwitchMode: ((detail: { mode: number }) => void) | undefined = undefined;

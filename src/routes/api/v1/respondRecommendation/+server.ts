@@ -1,5 +1,5 @@
-import { isMediaType, type MediaType } from '$lib/utils';
-import { encodeReviewNotes } from '$lib/reviewNotes';
+import { isMediaType, type MediaType } from '#lib/utils.ts';
+import { encodeReviewNotes } from '#lib/reviewNotes.ts';
 
 type MediumPayload = {
 	title?: string;

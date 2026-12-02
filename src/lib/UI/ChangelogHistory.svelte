@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { allReleaseNotes } from '$lib/releaseNotes';
+	import { allReleaseNotes } from '#lib/releaseNotes.ts';
 
 	let isOpen = $state(false);
 	let selectedIndex = $state(0);

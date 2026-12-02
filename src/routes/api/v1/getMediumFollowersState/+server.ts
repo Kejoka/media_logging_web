@@ -1,4 +1,4 @@
-import { isMediaType, type MediaType } from '$lib/utils';
+import { isMediaType, type MediaType } from '#lib/utils.ts';
 
 type MediumPayload = {
 	id?: number;

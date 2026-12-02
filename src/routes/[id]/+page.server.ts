@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { PAGE_SIZE } from '$lib/utils';
+import { PAGE_SIZE } from '#lib/utils.ts';
 import type { PageServerLoad } from './$types';
 
 type MediaTable = 'games' | 'movies' | 'shows' | 'books' | 'music';

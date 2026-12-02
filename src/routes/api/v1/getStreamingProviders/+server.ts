@@ -1,5 +1,5 @@
-import { PRIVATE_TMDB_V3_KEY } from '$env/static/private';
-import { delay } from '$lib/utils.js';
+import { PRIVATE_TMDB_V3_KEY } from '$app/env/private';
+import { delay } from '#lib/utils.js';
 
 const RETRIES: number = 3;
 

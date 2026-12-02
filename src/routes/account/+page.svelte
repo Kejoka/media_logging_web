@@ -5,8 +5,8 @@
 		normalize_enabled_media_types,
 		normalize_notification_preferences,
 		type NotificationPreferences
-	} from '$lib/utils';
-	import ChangelogHistory from '$lib/UI/ChangelogHistory.svelte';
+	} from '#lib/utils.ts';
+	import ChangelogHistory from '#lib/UI/ChangelogHistory.svelte';
 	import type { SubmitFunction } from '@sveltejs/kit';
 
 	let { data, form } = $props();
