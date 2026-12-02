@@ -2,6 +2,7 @@
 # https://developers.cloudflare.com/workers/wrangler/configuration/
 
 name = "media-logging-web"
+pages_build_output_dir = ".svelte-kit/cloudflare"
 compatibility_date = "2025-02-04"
 compatibility_flags = ["nodejs_compat"]
 
