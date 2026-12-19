@@ -13,8 +13,10 @@
 	color-scheme: only dark;
 	accent-color: var(--color-accent);
 	--app-top: env(safe-area-inset-top, 0px);
+	--app-bottom: env(safe-area-inset-bottom, 0px);
+	--header-top: var(--app-top);
 	--header-row: 3rem;
-	--header-height: calc(var(--app-top) + var(--header-row));
+	--header-height: calc(var(--header-top) + var(--header-row));
 }
 
 html,
@@ -44,8 +46,7 @@ html {
 	height: auto;
 }
 
-/* Let WebKit sample the actual opaque bar at the top edge. Only the
-   system safe area belongs above the controls. */
+/* Use the opaque navigation bar as WebKit's top edge. */
 .ios-standalone .app-shell > nav {
 	position: fixed;
 	inset: 0 0 auto;
@@ -55,9 +56,30 @@ html {
 	margin-top: var(--header-height);
 }
 
-.app-shell > nav,
+.app-shell > nav {
+	padding-top: var(--header-top);
+}
+
 .app-shell > main:first-child {
 	padding-top: var(--app-top);
+}
+
+/* Some Home Screen windows start under the clock but end a status bar
+   short of the screen. Keep the controls clear of the fading edge without
+   growing the three navigation rows or counting the home indicator twice. */
+html.ios-short-viewport {
+	--header-top: calc(var(--app-top) + 28px);
+	--header-row: 2.5rem;
+	--app-bottom: 0px;
+}
+
+.ios-short-viewport .app-shell main nav > [role='tablist'] {
+	padding-block: 0 2px;
+}
+
+html.ios-short-viewport:has(.dock-sticky),
+.ios-short-viewport body:has(.dock-sticky) {
+	background-color: var(--color-base-200);
 }
 
 .header-panel {
@@ -65,7 +87,7 @@ html {
 }
 
 .header-panel > div {
-	max-height: calc(100dvh - var(--header-height) - 2rem - env(safe-area-inset-bottom, 0px));
+	max-height: calc(100dvh - var(--header-height) - 2rem - var(--app-bottom));
 }
 
 .app-shell nav {

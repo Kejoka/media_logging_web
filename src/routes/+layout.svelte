@@ -34,6 +34,34 @@
 	let notificationPanelOpen = $state(false);
 	let followerPanelOpen = $state(false);
 	let unreadCount = $state(0);
+	let shell: HTMLDivElement;
+
+	onMount(() => {
+		const root = document.documentElement;
+		if (!root.classList.contains('ios-standalone')) return;
+
+		// WebKit 313800: the missing height matches the still-reported top inset.
+		// A normal inset viewport reports zero at the top. Leave it alone.
+		function measureViewport() {
+			const top = parseFloat(getComputedStyle(root).getPropertyValue('--app-top'));
+			const bounds = shell.getBoundingClientRect();
+			const missing = screen.height - bounds.height;
+			root.classList.toggle(
+				'ios-short-viewport',
+				bounds.height > bounds.width && top > 0 && Math.abs(missing - top) <= 1
+			);
+		}
+
+		measureViewport();
+		const observer = new ResizeObserver(measureViewport);
+		observer.observe(shell);
+		window.addEventListener('pageshow', measureViewport);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('pageshow', measureViewport);
+			root.classList.remove('ios-short-viewport');
+		};
+	});
 
 	const profileLoading = $derived(
 		navigating.from?.route.id === '/[id]' || navigating.to?.route.id === '/[id]'
@@ -201,6 +229,7 @@
 
 <!-- Main Div -->
 <div
+	bind:this={shell}
 	class="app-shell flex flex-col"
 	style={`--modal-top-gap: ${MODAL_SPACING.top}; --modal-bottom-gap: ${MODAL_SPACING.bottom}; --modal-horizontal-gap: ${MODAL_SPACING.horizontal}; --modal-max-width: ${MODAL_SPACING.maxWidth}`}
 >
@@ -289,7 +318,7 @@
 
 	{#if $toastMessages.length > 0}
 		<div
-			class="fixed top-[calc(var(--app-top)+1rem)] right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
+			class="fixed top-[calc(var(--header-top)+1rem)] right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
 		>
 			{#each $toastMessages as toast (toast.id)}
 				<div

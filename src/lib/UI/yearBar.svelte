@@ -56,6 +56,17 @@
 		left: 0;
 		right: 0;
 		z-index: 10;
-		padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+		height: calc(4rem + var(--app-bottom));
+		padding-bottom: calc(10px + var(--app-bottom));
+	}
+
+	:global(.ios-short-viewport .dock.dock-sticky) {
+		height: 3rem;
+		padding-block: 0;
+	}
+
+	:global(.ios-short-viewport .dock.dock-sticky > button) {
+		margin-bottom: 0;
+		padding-bottom: 6px;
 	}
 </style>
