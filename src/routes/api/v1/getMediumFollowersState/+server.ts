@@ -17,6 +17,7 @@ type SocialUserState = {
 	media_id?: number;
 	media_year?: number;
 	mode?: number;
+	rating?: number;
 	hasPendingRecommendation?: boolean;
 };
 
@@ -127,7 +128,7 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 
 		let query = supabase
 			.from(table)
-			.select('id, user_id, backlogged, added, release')
+			.select('id, user_id, backlogged, added, release, rating')
 			.in('user_id', followeeIds);
 
 		if (lookupValue) {
@@ -141,7 +142,10 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 		const { data: mediaRows, error: mediaError } = await query;
 		if (mediaError) throw mediaError;
 
-		const mediaByUser = new Map<string, { id: number; backlogged: number; added?: string; release?: string }>();
+		const mediaByUser = new Map<
+			string,
+			{ id: number; backlogged: number; added?: string; release?: string; rating?: number }
+		>();
 		for (const row of mediaRows || []) {
 			const userId = String(row.user_id);
 			const isConsumed = Number(row.backlogged || 0) !== 1;
@@ -151,7 +155,8 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					id: Number(row.id),
 					backlogged: Number(row.backlogged || 0),
 					added: row.added || undefined,
-					release: row.release || undefined
+					release: row.release || undefined,
+					rating: row.rating == null ? undefined : Number(row.rating)
 				});
 			}
 		}
@@ -184,7 +189,8 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 				username,
 				media_id: row.id,
 				media_year: toYear(row.added) ?? toYear(row.release),
-				mode: Number(row.backlogged || 0) === 1 ? 1 : 0
+				mode: Number(row.backlogged || 0) === 1 ? 1 : 0,
+				rating: row.rating
 			};
 
 			if (Number(row.backlogged || 0) === 1) {

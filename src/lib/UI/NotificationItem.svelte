@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { pushToast } from '#lib/stores/toast.ts';
 
@@ -11,6 +12,7 @@
 			| 'delete'
 			| 'follow'
 			| 'recommendation'
+			| 'reaction'
 			| 'recommendation_response';
 		media_type: 'games' | 'movies' | 'shows' | 'books' | 'music' | null;
 		media_title?: string;
@@ -117,9 +119,11 @@
 		}
 
 		const queryString = params.toString();
-		await goto(
-			queryString ? `/${notification.username}?${queryString}` : `/${notification.username}`
-		);
+		const target =
+			notification.activity_type === 'reaction'
+				? page.data.ownProfileUsername
+				: notification.username;
+		if (target) await goto(`/${encodeURIComponent(target)}${queryString ? '?' + queryString : ''}`);
 	}
 
 	function getMediaTypeName(mediaType: string) {
@@ -151,6 +155,9 @@
 	}
 
 	function getActivityText(currentNotification: NotificationItemType) {
+		if (currentNotification.activity_type === 'reaction') {
+			return `hat mit ${currentNotification.details?.emoji} auf dein Review reagiert`;
+		}
 		if (currentNotification.activity_type === 'follow') {
 			return 'folgt dir jetzt';
 		}
@@ -215,8 +222,10 @@
 		<p class="text-sm">
 			<span
 				class="inline-block max-w-[50%] truncate align-bottom font-semibold"
-				title={notification.username}>{notification.username}</span
+				title={notification.username}
 			>
+				{notification.username}
+			</span>
 			<span class="text-neutral-400"> {getActivityText(notification)}</span>
 		</p>
 		{#if notification.media_title}

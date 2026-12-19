@@ -20,6 +20,7 @@
 		getMediaCodeIndex,
 		PAGE_SIZE,
 		STATS_PAGE_SIZE,
+		formatLocalDateTimeForStorage,
 		get_media_type_display_label,
 		get_ui_mode_label_from_code
 	} from '#lib/utils.ts';
@@ -720,7 +721,7 @@
 	async function addMedium(backlog_event: number) {
 		backlog_modal.checked = false;
 		season_select_modal.checked = false;
-		last_selection.added = selected_date.toISOString();
+		last_selection.added = formatLocalDateTimeForStorage(selected_date);
 		last_selection.backlogged = current_mode;
 		const sync_timestamp = new Date();
 		// Handle Backlog Events
@@ -914,6 +915,7 @@
 			{#each active_media_types as media_type}
 				<div class="carousel-item w-full">
 					<CardList
+						active={current_medium === media_type}
 						{own_profile}
 						media_data={media_data[getMediaCodeIndex(media_type)]}
 						current_medium={media_type}
@@ -1084,8 +1086,10 @@
 					onclick={() => {
 						add_button.disabled = true;
 						checkBacklog();
-					}}>Hinzufügen</button
+					}}
 				>
+					Hinzufügen
+				</button>
 			</div>
 			<label class="modal-backdrop" for="date_modal">Close</label>
 		</div>
@@ -1105,24 +1109,30 @@
 					onclick={() => {
 						backlog_button_1.disabled = true;
 						addMedium(0);
-					}}>Entfernen und Reviews übernehmen</button
+					}}
 				>
+					Entfernen und Reviews übernehmen
+				</button>
 				<button
 					bind:this={backlog_button_2}
 					class="btn mt-3 btn-warning"
 					onclick={() => {
 						backlog_button_2.disabled = true;
 						addMedium(1);
-					}}>Entfernen und Reviews verwerfen</button
+					}}
 				>
+					Entfernen und Reviews verwerfen
+				</button>
 				<button
 					bind:this={backlog_button_3}
 					class="btn mt-3 btn-error"
 					onclick={() => {
 						backlog_button_3.disabled = true;
 						addMedium(2);
-					}}>Nicht aus dem Backlog entfernen</button
+					}}
 				>
+					Nicht aus dem Backlog entfernen
+				</button>
 			</div>
 			<label class="modal-backdrop" for="backlog_modal">Close</label>
 		</div>

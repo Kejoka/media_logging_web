@@ -11,6 +11,7 @@ import {
 
 function getNotificationPreferencesFromForm(formData: FormData): NotificationPreferences {
 	const preferences = normalize_notification_preferences(null);
+	preferences.reactions = formData.has('notification_reactions');
 
 	for (const mediaType of MEDIA_TYPE_ORDER) {
 		preferences[mediaType] = {

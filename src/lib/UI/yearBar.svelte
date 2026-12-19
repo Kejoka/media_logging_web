@@ -56,6 +56,6 @@
 		left: 0;
 		right: 0;
 		z-index: 10;
-		padding-bottom: 10px;
+		padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 	}
 </style>

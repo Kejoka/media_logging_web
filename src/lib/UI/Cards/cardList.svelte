@@ -3,7 +3,10 @@
 	import JustWatch_Logo from '../../Icons/justwatch.svelte';
 	import TvCard from './tvCard.svelte';
 	import { type mediaObject, type OfflineChangeObject } from '#lib/dbUtils.ts';
-	import { createEventDispatcher } from 'svelte';
+	import { page } from '$app/state';
+	import { browser } from '$app/env';
+	import { createReactions } from '#lib/reactions.js';
+	import { setContext, createEventDispatcher } from 'svelte';
 	import GameCard from './gameCard.svelte';
 	import MovieCard from './movieCard.svelte';
 	import BookCard from './bookCard.svelte';
@@ -21,6 +24,7 @@
 	import gamePlatforms from '#lib/gamePlatforms.ts';
 	import { decodeReviewNotes, encodeReviewNotes, isLegacyReviewNotes } from '#lib/reviewNotes.ts';
 	import { pushToast } from '#lib/stores/toast.ts';
+	import { formatLocalDateTimeForStorage, parseStoredDateForPicker } from '#lib/utils.ts';
 	import type { SortingMethod, UserChallenge } from '#lib/types.ts';
 	export let media_data: mediaObject[];
 	export let current_medium: string;
@@ -29,10 +33,22 @@
 	export let current_year: string;
 	export let sorting_method: SortingMethod = 'date_added_desc';
 	export let challenges: UserChallenge[] = [];
+	export let active = true;
 	export let isLoadingMore = false;
 	export let isReloading = false;
 	export let isStatsHydrating = false;
 	export let hasMoreStatsData = false;
+	const reactions = setContext('review-reactions', createReactions(page.data.supabase));
+	$: reactionIds =
+		active && current_mode === 0
+			? media_data
+					.map((item) => item.id)
+					.filter(Boolean)
+					.join(',')
+			: '';
+	$: if (browser) {
+		reactions.load(current_medium, reactionIds ? reactionIds.split(',').map(Number) : []);
+	}
 	let media_scroll_container: HTMLDivElement;
 	let delete_modal: HTMLInputElement;
 	let streaming_modal: HTMLInputElement;
@@ -50,6 +66,7 @@
 	let to_editSeasonEnd: number | null = null;
 	let to_editEpisode = 0;
 	let to_editTrophy = false;
+	let to_editUntrackedRewatchCount: number | undefined = 0;
 	let show_advanced_fields = false;
 	let replacementSearchValue = '';
 	let replacementSearchAuthor = '';
@@ -77,6 +94,7 @@
 		media_id?: number;
 		media_year?: number;
 		mode?: number;
+		rating?: number;
 		hasPendingRecommendation?: boolean;
 	};
 	let social_medium: mediaObject | null = null;
@@ -88,6 +106,10 @@
 	let social_consumed: SocialUserState[] = [];
 	let social_backlog: SocialUserState[] = [];
 	let social_eligible: SocialUserState[] = [];
+	function formatSocialRating(rating?: number): string | null {
+		if (rating == null || !Number.isFinite(rating) || rating <= 0) return null;
+		return `${Number.isInteger(rating) ? rating : rating.toFixed(1)}/5`;
+	}
 	const dispatch = createEventDispatcher();
 	const monthFormatter = new Intl.DateTimeFormat('de-DE', { month: 'long' });
 
@@ -178,6 +200,51 @@
 			return 0;
 		}
 		return Math.max(Math.round(parsed), 0);
+	}
+
+	function clampRewatchCount(value: unknown): number {
+		return Math.min(clampNonNegativeInt(value), 2_147_483_647);
+	}
+
+	function getRewatchFieldCopy() {
+		switch (current_medium) {
+			case 'games':
+				return {
+					label: 'Nicht erfasste Spieldurchläufe',
+					description:
+						'Wie oft du dieses Spiel schon gespielt hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge dieses Spiels. Beispiel: insgesamt 3 Durchläufe, davon 1 Eintrag hier → 2.'
+				};
+			case 'movies':
+				return {
+					label: 'Nicht erfasste Rewatches',
+					description:
+						'Wie oft du diesen Film schon gesehen hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge dieses Films. Beispiel: insgesamt 3 Sichtungen, davon 1 Eintrag hier → 2.'
+				};
+			case 'shows':
+				return {
+					label: 'Nicht erfasste Rewatches',
+					description:
+						'Wie oft du diese Staffel schon gesehen hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge derselben Staffel. Beispiel: insgesamt 3 Sichtungen, davon 1 Eintrag hier → 2.'
+				};
+			case 'books':
+				return {
+					label: 'Nicht erfasste Lesedurchgänge',
+					description:
+						'Wie oft du dieses Buch schon gelesen hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge dieses Buchs. Beispiel: insgesamt 3 Lesedurchgänge, davon 1 Eintrag hier → 2.'
+				};
+			case 'music':
+				return {
+					label: 'Nicht erfasste Wiedergaben',
+					description:
+						'Wie oft du diesen Titel schon gehört hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge dieses Titels. Beispiel: insgesamt 3 Wiedergaben, davon 1 Eintrag hier → 2.'
+				};
+			default:
+				return {
+					label: 'Nicht erfasste Rewatches',
+					description:
+						'Wie oft du dieses Medium schon gesehen hast, bevor du hier deinen ersten Eintrag angelegt hast. Der Zähler gilt für alle Einträge desselben Mediums. Beispiel: insgesamt 3 Sichtungen, davon 1 Eintrag hier → 2.'
+				};
+		}
 	}
 
 	function getCurrentGenreSuggestions(): string[] {
@@ -328,7 +395,7 @@
 		shouldRender: index === 0 || getSeparatorKey(medium) !== getSeparatorKey(media_data[index - 1])
 	}));
 
-	function getRatingConfig(score: number) {
+	function getRatingConfig(score: number, mediumId?: number) {
 		return {
 			readOnly: own_profile ? false : true,
 			countStars: 5,
@@ -342,7 +409,7 @@
 			scoreFormat: function () {
 				return `(${this.score.toFixed(0)}/${this.countStars})`;
 			},
-			name: 'stars',
+			name: `stars-${current_medium}-${mediumId ?? 'unknown'}`,
 			starConfig: {
 				size: 14,
 				fillColor: 'var(--color-accent)',
@@ -450,8 +517,8 @@
 		to_edit = { ...event.detail };
 		original_to_edit_release = to_edit.release || null;
 		original_to_edit_added = to_edit.added || null;
-		to_editRelease = new Date(to_edit.release || '');
-		to_editAdded = new Date(to_edit.added || '');
+		to_editRelease = parseStoredDateForPicker(to_edit.release);
+		to_editAdded = parseStoredDateForPicker(to_edit.added, { recoverLegacyUtcDate: true });
 		to_editGenreTags = splitCommaSeparatedValues(to_edit.genres);
 		to_editPlatformTags = splitCommaSeparatedValues(to_edit.platforms);
 		const seasonRange = parseSeasonRange(to_edit.seasons);
@@ -459,6 +526,7 @@
 		to_editSeasonEnd = seasonRange.end;
 		to_editEpisode = clampNonNegativeInt(to_edit.episode);
 		to_editTrophy = Number(to_edit.trophy || 0) > 0;
+		to_editUntrackedRewatchCount = clampRewatchCount(to_edit.untracked_rewatch_count);
 		show_advanced_fields = false;
 		resetReplacementSearch();
 		edit_modal.checked = true;
@@ -555,7 +623,7 @@
 						}
 					: {})
 		};
-		to_editRelease = new Date(replacementRelease || '');
+		to_editRelease = parseStoredDateForPicker(replacementRelease);
 		original_to_edit_release = replacementRelease || null;
 		to_editGenreTags = splitCommaSeparatedValues(selection.genres);
 		if (current_medium === 'games')
@@ -567,25 +635,26 @@
 		);
 	}
 
-	function getDayKey(dateValue: string | null): string | null {
+	function getDayKey(dateValue: string | null, recoverLegacyUtcDate = false): string | null {
 		if (!dateValue) {
 			return null;
 		}
-		const parsed = new Date(dateValue);
-		if (Number.isNaN(parsed.getTime())) {
+		if (Number.isNaN(new Date(dateValue).getTime())) {
 			return null;
 		}
-		return parsed.toISOString().substring(0, 10);
+		const parsed = parseStoredDateForPicker(dateValue, { recoverLegacyUtcDate });
+		const pad = (part: number) => String(part).padStart(2, '0');
+		return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
 	}
 
-	function toIsoOrFallback(date: Date, fallback: string | null): string {
+	function toStoredDateOrFallback(date: Date, fallback: string | null): string {
 		if (!Number.isNaN(date.getTime())) {
-			return date.toISOString();
+			return formatLocalDateTimeForStorage(date);
 		}
 		if (fallback) {
 			return fallback;
 		}
-		return new Date().toISOString();
+		return formatLocalDateTimeForStorage(new Date());
 	}
 
 	async function showProviderList(event: CustomEvent) {
@@ -726,8 +795,8 @@
 			return;
 		}
 
-		const releaseFromPicker = toIsoOrFallback(to_editRelease, original_to_edit_release);
-		const addedFromPicker = toIsoOrFallback(to_editAdded, original_to_edit_added);
+		const releaseFromPicker = toStoredDateOrFallback(to_editRelease, original_to_edit_release);
+		const addedFromPicker = toStoredDateOrFallback(to_editAdded, original_to_edit_added);
 		const normalizedNotes = encodeReviewNotes(decodeReviewNotes(to_edit.notes).bubbles);
 
 		const keepOriginalRelease =
@@ -735,7 +804,7 @@
 			getDayKey(original_to_edit_release) === getDayKey(releaseFromPicker);
 		const keepOriginalAdded =
 			getDayKey(original_to_edit_added) !== null &&
-			getDayKey(original_to_edit_added) === getDayKey(addedFromPicker);
+			getDayKey(original_to_edit_added, true) === getDayKey(addedFromPicker, true);
 
 		to_edit.release = keepOriginalRelease
 			? original_to_edit_release || releaseFromPicker
@@ -753,6 +822,7 @@
 		if (current_medium === 'games') {
 			to_edit.trophy = to_editTrophy ? 1 : 0;
 		}
+		to_edit.untracked_rewatch_count = clampRewatchCount(to_editUntrackedRewatchCount);
 
 		const editableFields: Array<keyof mediaObject> = [
 			'title',
@@ -767,6 +837,7 @@
 			'seasons',
 			'episode',
 			'trophy',
+			'untracked_rewatch_count',
 			'pagecount',
 			'music_type',
 			'notes'
@@ -1004,7 +1075,7 @@
 					<div class="h-px flex-1 bg-base-content/20"></div>
 				</div>
 			{/if}
-			{@const config = getRatingConfig(medium.rating || 0)}
+			{@const config = getRatingConfig(medium.rating || 0, medium.id)}
 			{#if current_medium === 'games'}
 				<GameCard
 					on:delete={askDelete}
@@ -1602,13 +1673,46 @@
 							{#each social_consumed as user (user.user_id)}
 								<button
 									type="button"
-									class="btn w-full justify-between btn-ghost"
+									class="group flex min-h-12 w-full items-center gap-3 rounded-lg border border-base-content/10 bg-base-200/40 px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/50"
+									aria-label={`Eintrag von @${user.username} öffnen`}
+									title={`Eintrag von @${user.username} öffnen`}
 									on:click={() => navigateToUserEntry(user)}
 								>
-									<span class="min-w-0 flex-1 truncate" title={`@${user.username}`}
-										>@{user.username}</span
+									<span
+										class="min-w-0 flex-1 truncate text-left font-medium"
+										title={`@${user.username}`}
 									>
-									<span class="text-xs opacity-70">Eintrag anzeigen</span>
+										@{user.username}
+									</span>
+									{#if formatSocialRating(user.rating)}
+										<span
+											class="flex shrink-0 items-center gap-1 text-xs text-amber-400 tabular-nums"
+											aria-label={`Bewertung ${formatSocialRating(user.rating)} von 5`}
+										>
+											<svg class="h-3 w-3 fill-current" viewBox="0 0 20 20" aria-hidden="true">
+												<path
+													d="M10 1.8 12.5 7l5.7.8-4.1 4 .97 5.7L10 14.8l-5.08 2.7.97-5.7-4.1-4L7.5 7 10 1.8Z"
+												/>
+											</svg>
+											<span>{formatSocialRating(user.rating)}</span>
+										</span>
+									{/if}
+									<span
+										class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-base-content/10 bg-base-content/5 text-base-content/60 transition group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary"
+										aria-hidden="true"
+									>
+										<svg
+											class="h-4 w-4"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										>
+											<path d="M5 12h14m-6-6 6 6-6 6" />
+										</svg>
+									</span>
 								</button>
 							{/each}
 						</div>
@@ -1624,13 +1728,46 @@
 							{#each social_backlog as user (user.user_id)}
 								<button
 									type="button"
-									class="btn w-full justify-between btn-ghost"
+									class="group flex min-h-12 w-full items-center gap-3 rounded-lg border border-base-content/10 bg-base-200/40 px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/50"
+									aria-label={`Eintrag von @${user.username} öffnen`}
+									title={`Eintrag von @${user.username} öffnen`}
 									on:click={() => navigateToUserEntry(user)}
 								>
-									<span class="min-w-0 flex-1 truncate" title={`@${user.username}`}
-										>@{user.username}</span
+									<span
+										class="min-w-0 flex-1 truncate text-left font-medium"
+										title={`@${user.username}`}
 									>
-									<span class="text-xs opacity-70">Eintrag anzeigen</span>
+										@{user.username}
+									</span>
+									{#if formatSocialRating(user.rating)}
+										<span
+											class="flex shrink-0 items-center gap-1 text-xs text-amber-400 tabular-nums"
+											aria-label={`Bewertung ${formatSocialRating(user.rating)} von 5`}
+										>
+											<svg class="h-3 w-3 fill-current" viewBox="0 0 20 20" aria-hidden="true">
+												<path
+													d="M10 1.8 12.5 7l5.7.8-4.1 4 .97 5.7L10 14.8l-5.08 2.7.97-5.7-4.1-4L7.5 7 10 1.8Z"
+												/>
+											</svg>
+											<span>{formatSocialRating(user.rating)}</span>
+										</span>
+									{/if}
+									<span
+										class="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-base-content/10 bg-base-content/5 text-base-content/60 transition group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary"
+										aria-hidden="true"
+									>
+										<svg
+											class="h-4 w-4"
+											viewBox="0 0 24 24"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										>
+											<path d="M5 12h14m-6-6 6 6-6 6" />
+										</svg>
+									</span>
 								</button>
 							{/each}
 						</div>
@@ -1643,8 +1780,7 @@
 				<textarea
 					class="textarea-bordered textarea mb-3 w-full"
 					placeholder="Optionale Nachricht"
-					bind:value={social_message}
-				></textarea>
+					bind:value={social_message}></textarea>
 				{#if social_eligible.length === 0}
 					<p class="text-sm text-base-content/70">
 						Keine passenden Followings gefunden, die den Titel noch nicht kennen.
@@ -1653,12 +1789,12 @@
 					<div class="space-y-2">
 						{#each social_eligible as user (user.user_id)}
 							<div class="flex items-center justify-between rounded bg-base-200 px-3 py-2">
-								<span class="min-w-0 flex-1 truncate" title={`@${user.username}`}
-									>@{user.username}</span
-								>
+								<span class="min-w-0 flex-1 truncate" title={`@${user.username}`}>
+									@{user.username}
+								</span>
 								<button
 									type="button"
-									class="btn btn-sm btn-primary"
+									class="btn btn-primary btn-sm"
 									disabled={social_sending || !!user.hasPendingRecommendation}
 									on:click={() => sendRecommendation(user)}
 								>
@@ -1697,20 +1833,24 @@
 			on:click={() => {
 				dispatch('delete', to_delete);
 				delete_modal.checked = false;
-			}}>Löschen</button
+			}}
 		>
+			Löschen
+		</button>
 	</div>
 	<button
 		type="button"
 		on:click={() => {
 			delete_modal.checked = false;
 		}}
-		class="modal-backdrop">Close</button
+		class="modal-backdrop"
 	>
+		Close
+	</button>
 </div>
 <!-- Edit_modal -->
 <input type="checkbox" id="edit_modal" class="modal-toggle" bind:this={edit_modal} />
-<div class="modal overflow-y-auto" role="dialog">
+<div class="modal" role="dialog">
 	<div
 		class="scrollbar-hide modal-box my-[4dvh] flex max-h-[80dvh] w-[94vw] max-w-2xl flex-col gap-4 overflow-y-auto rounded-2xl border border-base-content/10 bg-base-100 p-4 sm:p-6"
 	>
@@ -1719,21 +1859,19 @@
 		</div>
 		<div class="grid gap-4 sm:grid-cols-2">
 			<!-- Added-Date -->
-			<div class="w-full">
-				<div class="w-full p-2">
-					<WheelDatePicker
-						bind:value={to_editAdded}
-						max={new Date()}
-						min={new Date(1888, 9, 14)}
-						label="Hinzugefügt am"
-						className="w-full"
-					/>
-				</div>
+			<div class="w-full sm:col-span-2">
+				<WheelDatePicker
+					bind:value={to_editAdded}
+					max={new Date()}
+					min={new Date(1888, 9, 14)}
+					label="Hinzugefügt am"
+					className="w-full"
+				/>
 			</div>
 			<!-- Trophy -->
 			{#if current_medium === 'games'}
 				<label
-					class="flex cursor-pointer items-center gap-3 rounded-xl border border-base-content/10 bg-base-100 p-3"
+					class="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-base-content/10 bg-base-100 p-3 sm:col-span-2"
 				>
 					<input type="checkbox" bind:checked={to_editTrophy} class="checkbox checkbox-accent" />
 					<div class="flex flex-col">
@@ -1813,6 +1951,118 @@
 			</button>
 			{#if show_advanced_fields}
 				<div class="space-y-3 px-4 pt-1 pb-4">
+					<!-- Titel -->
+					<label class="w-full sm:col-span-2">
+						<div class="label pb-1">
+							<span class="label-text font-medium">Titel</span>
+						</div>
+						<div class="w-full p-2">
+							<input type="text" bind:value={to_edit.title} class="ml-input" />
+						</div>
+					</label>
+					<!-- Autor -->
+					{#if current_medium === 'books'}
+						<label class="form-control w-full">
+							<div class="label pb-1">
+								<span class="label-text font-medium">Autor</span>
+							</div>
+							<input type="text" bind:value={to_edit.author} class="ml-input" />
+						</label>
+						<label class="form-control w-full">
+							<div class="label pb-1">
+								<span class="label-text font-medium">Seitenzahl</span>
+							</div>
+							<input
+								type="number"
+								min="0"
+								step="1"
+								bind:value={to_edit.pagecount}
+								class="ml-input"
+							/>
+						</label>
+					{/if}
+					{#if current_medium === 'music'}
+						<label class="form-control w-full">
+							<div class="label pb-1">
+								<span class="label-text font-medium">Künstler</span>
+							</div>
+							<input type="text" bind:value={to_edit.artist} class="ml-input" />
+						</label>
+						<label class="form-control w-full">
+							<div class="label pb-1">
+								<span class="label-text font-medium">Art</span>
+							</div>
+							<select bind:value={to_edit.music_type} class="ml-input">
+								<option value="album">Album</option>
+								<option value="ep">EP</option>
+								<option value="single">Single</option>
+							</select>
+						</label>
+					{/if}
+					<!-- Release -->
+					<div class="w-full sm:col-span-2">
+						<WheelDatePicker
+							bind:value={to_editRelease}
+							max={new Date()}
+							min={new Date(1888, 9, 14)}
+							label="Release-Datum"
+							className="w-full"
+						/>
+					</div>
+					<!-- Genre-Tags -->
+					<div class="sm:col-span-2">
+						<TagInput
+							label="Genres"
+							bind:value={to_editGenreTags}
+							suggestions={genreSuggestions}
+							placeholder="Genre auswählen oder selbst eingeben"
+						/>
+					</div>
+					<!-- Platform-Tags -->
+					{#if current_medium === 'games'}
+						<div class="sm:col-span-2">
+							<TagInput
+								label="Plattformen"
+								bind:value={to_editPlatformTags}
+								suggestions={platformSuggestions}
+								placeholder="Plattform auswählen oder selbst eingeben"
+							/>
+						</div>
+					{/if}
+					<!-- Bild-URL -->
+					<label class="form-control w-full">
+						<div class="label pb-1">
+							<span class="label-text font-medium">Bild-URL</span>
+						</div>
+						<input
+							type="url"
+							bind:value={to_edit.image}
+							class="ml-input"
+							placeholder="https://..."
+						/>
+						<p class="mt-1 text-xs opacity-65">
+							Nur anpassen, wenn du bewusst ein anderes Cover verwenden willst.
+						</p>
+					</label>
+					{#if current_mode === 0 && !to_edit.backlogged}
+						{@const rewatchCopy = getRewatchFieldCopy()}
+						<div class="mt-6">
+							<label class="block rounded-xl border border-base-content/10 bg-base-200/50 p-3">
+								<span class="block font-medium">{rewatchCopy.label}</span>
+								<span class="mt-1 block text-xs text-base-content/65">
+									{rewatchCopy.description}
+								</span>
+								<input
+									type="number"
+									min="0"
+									max="2147483647"
+									step="1"
+									class="ml-input mt-3"
+									bind:value={to_editUntrackedRewatchCount}
+								/>
+							</label>
+						</div>
+					{/if}
 					<div class="rounded-xl border border-base-content/10 bg-base-200/50 p-3">
 						<p class="font-medium">Eintrag durch Suchergebnis ersetzen</p>
 						<p class="mt-1 text-xs opacity-70">
@@ -1870,108 +2120,13 @@
 							</div>
 						{/if}
 					</div>
-					<!-- Titel -->
-					<label class="w-full sm:col-span-2">
-						<div class="label pb-1">
-							<span class="label-text font-medium">Titel</span>
-						</div>
-						<div class="w-full p-2">
-							<input type="text" bind:value={to_edit.title} class="ml-input" />
-						</div>
-					</label>
-					<!-- Autor -->
-					{#if current_medium === 'books'}
-						<label class="form-control w-full">
-							<div class="label pb-1">
-								<span class="label-text font-medium">Autor</span>
-							</div>
-							<input type="text" bind:value={to_edit.author} class="ml-input" />
-						</label>
-						<label class="form-control w-full">
-							<div class="label pb-1">
-								<span class="label-text font-medium">Seitenzahl</span>
-							</div>
-							<input
-								type="number"
-								min="0"
-								step="1"
-								bind:value={to_edit.pagecount}
-								class="ml-input"
-							/>
-						</label>
-					{/if}
-					{#if current_medium === 'music'}
-						<label class="form-control w-full">
-							<div class="label pb-1">
-								<span class="label-text font-medium">Künstler</span>
-							</div>
-							<input type="text" bind:value={to_edit.artist} class="ml-input" />
-						</label>
-						<label class="form-control w-full">
-							<div class="label pb-1">
-								<span class="label-text font-medium">Art</span>
-							</div>
-							<select bind:value={to_edit.music_type} class="ml-input">
-								<option value="album">Album</option>
-								<option value="ep">EP</option>
-								<option value="single">Single</option>
-							</select>
-						</label>
-					{/if}
-					<!-- Release -->
-					<div class="w-full">
-						<div class="w-full p-2">
-							<WheelDatePicker
-								bind:value={to_editRelease}
-								max={new Date()}
-								min={new Date(1888, 9, 14)}
-								label="Release-Datum"
-								className="w-full"
-							/>
-						</div>
-					</div>
-					<!-- Genre-Tags -->
-					<div class="sm:col-span-2">
-						<TagInput
-							label="Genres"
-							bind:value={to_editGenreTags}
-							suggestions={genreSuggestions}
-							placeholder="Genre auswählen oder selbst eingeben"
-						/>
-					</div>
-					<!-- Platform-Tags -->
-					{#if current_medium === 'games'}
-						<div class="sm:col-span-2">
-							<TagInput
-								label="Plattformen"
-								bind:value={to_editPlatformTags}
-								suggestions={platformSuggestions}
-								placeholder="Plattform auswählen oder selbst eingeben"
-							/>
-						</div>
-					{/if}
-					<!-- Bild-URL -->
-					<label class="form-control w-full">
-						<div class="label pb-1">
-							<span class="label-text font-medium">Bild-URL</span>
-						</div>
-						<input
-							type="url"
-							bind:value={to_edit.image}
-							class="ml-input"
-							placeholder="https://..."
-						/>
-						<p class="mt-1 text-xs opacity-65">
-							Nur anpassen, wenn du bewusst ein anderes Cover verwenden willst.
-						</p>
-					</label>
 				</div>
 			{/if}
 		</div>
 
-		<button class="btn mt-3 font-bold btn-success" on:click={updateMedium}
-			>Änderungen speichern</button
-		>
+		<button class="btn mt-3 font-bold btn-success" on:click={updateMedium}>
+			Änderungen speichern
+		</button>
 	</div>
 	<button type="button" on:click={updateMedium} class="modal-backdrop -z-10">Close</button>
 </div>
@@ -2044,6 +2199,8 @@
 			streaming_modal.checked = false;
 			streaming_data = {};
 		}}
-		class="modal-backdrop -z-20">Close</button
+		class="modal-backdrop -z-20"
 	>
+		Close
+	</button>
 </div>

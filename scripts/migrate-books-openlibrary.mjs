@@ -253,7 +253,9 @@ function toOpenLibraryRelease(doc) {
 function getOpenLibraryHeaders() {
 	const headers = {
 		Accept: 'application/json',
-		'User-Agent': CONTACT_EMAIL ? `media-logging-web/1.0 (${CONTACT_EMAIL})` : 'media-logging-web/1.0'
+		'User-Agent': CONTACT_EMAIL
+			? `media-logging-web/1.0 (${CONTACT_EMAIL})`
+			: 'media-logging-web/1.0'
 	};
 
 	if (CONTACT_EMAIL) {
@@ -401,31 +403,38 @@ function chooseBestCandidate(row, docs) {
 async function recalculateBookRewatchState(supabase, userId, gbid) {
 	const { data: duplicates, error } = await supabase
 		.from('books')
-		.select('id, added')
+		.select('id, added, untracked_rewatch_count')
 		.eq('user_id', userId)
 		.eq('gbid', gbid)
 		.eq('backlogged', 0)
-		.order('added', { ascending: true });
+		.order('added', { ascending: true })
+		.order('id', { ascending: true });
 
 	if (error) {
 		throw error;
 	}
 
-	const count = duplicates?.length ?? 0;
-	if (count === 0) {
+	if (!duplicates?.length) {
 		return;
 	}
 
-	const ids = duplicates.map((row) => row.id);
-	await supabase
-		.from('books')
-		.update({ is_rewatch: count > 1, rewatch_count: count })
-		.in('id', ids);
-
-	await supabase
-		.from('books')
-		.update({ is_rewatch: false, rewatch_count: count })
-		.eq('id', duplicates[0].id);
+	const previousCount = Math.max(
+		0,
+		...duplicates.map((row) => Number(row.untracked_rewatch_count) || 0)
+	);
+	const count = duplicates.length + previousCount;
+	for (let index = 0; index < duplicates.length; index += 1) {
+		const row = duplicates[index];
+		const { error: updateError } = await supabase
+			.from('books')
+			.update({
+				untracked_rewatch_count: previousCount,
+				is_rewatch: index > 0 || previousCount > 0,
+				rewatch_count: count
+			})
+			.eq('id', row.id);
+		if (updateError) throw updateError;
+	}
 }
 
 async function main() {

@@ -108,6 +108,9 @@ create table if not exists
     rating real default 2.5,
     backlogged int default 0,
     is_rewatch boolean default false,
+    -- Retained for compatibility with existing installs; the app now uses the count below.
+    is_rewatch_manual boolean not null default false,
+    untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0),
     rewatch_count int default 0,
     notes text
   );
@@ -127,6 +130,8 @@ create table if not exists
     rating real default 2.5,
     backlogged int default 0,
     is_rewatch boolean default false,
+    is_rewatch_manual boolean not null default false,
+    untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0),
     rewatch_count int default 0,
     notes text
   );
@@ -148,6 +153,8 @@ create table if not exists
     rating real default 2.5,
     backlogged int default 0,
     is_rewatch boolean default false,
+    is_rewatch_manual boolean not null default false,
+    untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0),
     rewatch_count int default 0,
     notes text
   );
@@ -169,6 +176,8 @@ create table if not exists
     rating real default 2.5,
     backlogged int default 0,
     is_rewatch boolean default false,
+    is_rewatch_manual boolean not null default false,
+    untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0),
     rewatch_count int default 0,
     notes text,
     genres text
@@ -191,9 +200,109 @@ create table if not exists
     rating real default 2.5,
     backlogged int default 0,
     is_rewatch boolean default false,
+    is_rewatch_manual boolean not null default false,
+    untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0),
     rewatch_count int default 0,
     notes text
   );
+
+-- Store earlier, untracked viewings as a shared count across duplicate entries.
+alter table public.games add column if not exists is_rewatch_manual boolean not null default false;
+alter table public.movies add column if not exists is_rewatch_manual boolean not null default false;
+alter table public.shows add column if not exists is_rewatch_manual boolean not null default false;
+alter table public.books add column if not exists is_rewatch_manual boolean not null default false;
+alter table public.music add column if not exists is_rewatch_manual boolean not null default false;
+alter table public.games add column if not exists untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0);
+alter table public.movies add column if not exists untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0);
+alter table public.shows add column if not exists untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0);
+alter table public.books add column if not exists untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0);
+alter table public.music add column if not exists untracked_rewatch_count int not null default 0 check (untracked_rewatch_count >= 0);
+
+-- Convert the earlier boolean flag to one untracked viewing and make the value
+-- visible from every entry in the same rewatch group.
+update public.games
+set untracked_rewatch_count = 1
+where is_rewatch_manual and untracked_rewatch_count < 1;
+with group_counts as (
+  select id, max(untracked_rewatch_count) over (partition by user_id, igdbid) as group_count
+  from public.games
+  where backlogged = 0 and igdbid is not null
+)
+update public.games as target
+set untracked_rewatch_count = group_counts.group_count
+from group_counts
+where target.id = group_counts.id
+  and target.untracked_rewatch_count <> group_counts.group_count;
+update public.games set is_rewatch_manual = false where is_rewatch_manual;
+
+update public.movies
+set untracked_rewatch_count = 1
+where is_rewatch_manual and untracked_rewatch_count < 1;
+with group_counts as (
+  select id, max(untracked_rewatch_count) over (partition by user_id, tmdbid) as group_count
+  from public.movies
+  where backlogged = 0 and tmdbid is not null
+)
+update public.movies as target
+set untracked_rewatch_count = group_counts.group_count
+from group_counts
+where target.id = group_counts.id
+  and target.untracked_rewatch_count <> group_counts.group_count;
+update public.movies set is_rewatch_manual = false where is_rewatch_manual;
+
+update public.shows
+set untracked_rewatch_count = 1
+where is_rewatch_manual and untracked_rewatch_count < 1;
+with group_counts as (
+  select
+    id,
+    max(untracked_rewatch_count) over (
+      partition by user_id, tmdbid,
+      case
+        when nullif(lower(regexp_replace(trim(coalesce(seasons, '')), '\s+', '', 'g')), '') is null
+          then 'entry:' || id::text
+        else 'season:' || lower(regexp_replace(trim(coalesce(seasons, '')), '\s+', '', 'g'))
+      end
+    ) as group_count
+  from public.shows
+  where backlogged = 0 and tmdbid is not null
+)
+update public.shows as target
+set untracked_rewatch_count = group_counts.group_count
+from group_counts
+where target.id = group_counts.id
+  and target.untracked_rewatch_count <> group_counts.group_count;
+update public.shows set is_rewatch_manual = false where is_rewatch_manual;
+
+update public.books
+set untracked_rewatch_count = 1
+where is_rewatch_manual and untracked_rewatch_count < 1;
+with group_counts as (
+  select id, max(untracked_rewatch_count) over (partition by user_id, gbid) as group_count
+  from public.books
+  where backlogged = 0 and gbid is not null
+)
+update public.books as target
+set untracked_rewatch_count = group_counts.group_count
+from group_counts
+where target.id = group_counts.id
+  and target.untracked_rewatch_count <> group_counts.group_count;
+update public.books set is_rewatch_manual = false where is_rewatch_manual;
+
+update public.music
+set untracked_rewatch_count = 1
+where is_rewatch_manual and untracked_rewatch_count < 1;
+with group_counts as (
+  select id, max(untracked_rewatch_count) over (partition by user_id, mbid) as group_count
+  from public.music
+  where backlogged = 0 and mbid is not null
+)
+update public.music as target
+set untracked_rewatch_count = group_counts.group_count
+from group_counts
+where target.id = group_counts.id
+  and target.untracked_rewatch_count <> group_counts.group_count;
+update public.music set is_rewatch_manual = false where is_rewatch_manual;
 
 alter table music enable row level security;
 
@@ -673,3 +782,113 @@ create policy "Users can insert their own dismissed activities" on dismissed_act
 drop policy if exists "Users can delete their own dismissed activities" on dismissed_activities;
 create policy "Users can delete their own dismissed activities" on dismissed_activities
   for delete using ((select auth.uid()) = user_id);
+
+-- Review reactions (v2.5.0). Run this section on existing installations.
+begin;
+set local lock_timeout = '3s';
+alter table public.user_activities drop constraint if exists user_activities_activity_type_check;
+alter table public.user_activities add constraint user_activities_activity_type_check
+  check (activity_type in ('add','update','delete','follow','recommendation','recommendation_response','reaction'));
+
+-- A reaction doubles as its notification. Only the RPC may create one.
+drop policy if exists "Validate reaction writes" on public.user_activities;
+create policy "Validate reaction writes" on public.user_activities as restrictive
+  for insert with check (activity_type <> 'reaction');
+drop policy if exists "Authenticated reactions" on public.user_activities;
+create policy "Authenticated reactions" on public.user_activities as restrictive
+  for select using (activity_type <> 'reaction' or (select auth.uid()) is not null);
+
+create unique index if not exists review_reaction_unique on public.user_activities
+  (media_type, (details->>'media_id'), user_id) where activity_type = 'reaction';
+create index if not exists review_reaction_inbox on public.user_activities
+  ((details->>'recipient_id'), created_at desc) where activity_type = 'reaction';
+
+create or replace function public.has_public_review(score real, notes text)
+returns boolean language plpgsql immutable set search_path = '' as $$
+begin
+  if score > 0 then return true; end if;
+  if coalesce(btrim(notes), '') = '' then return false; end if;
+  if not starts_with(btrim(notes), 'MLW_NOTES_V1:') then return true; end if;
+  return exists (
+    select 1 from jsonb_array_elements(substr(btrim(notes), 14)::jsonb->'bubbles') b
+    where coalesce(b->>'private','false') = 'false' and btrim(b->>'text') <> ''
+  );
+exception when invalid_text_representation or invalid_parameter_value then return false;
+end $$;
+
+create or replace function public.set_review_reaction(kind text, entry_id bigint, emoji text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := auth.uid();
+  entry record;
+  previous text;
+begin
+  if actor is null or kind is null or kind not in ('games','movies','shows','books','music') then
+    raise exception 'Invalid reaction target';
+  end if;
+  if emoji is not null and (
+    char_length(emoji) not between 1 and 16
+    or emoji ~ '[A-Za-z0-9[:space:][:cntrl:]]'
+    or ascii(substr(emoji, 1, 1)) <= 127
+  ) then
+    raise exception 'Invalid emoji' using errcode = '22023';
+  end if;
+  execute format('select user_id,title,added,backlogged,rating,notes from public.%I where id=$1 for update', kind)
+    into entry using entry_id;
+  if entry.user_id is null or entry.user_id = actor or entry.backlogged is distinct from 0
+     or not public.has_public_review(entry.rating,entry.notes) then
+    raise exception 'Review unavailable';
+  end if;
+  select details->>'emoji' into previous from public.user_activities
+    where activity_type='reaction' and media_type=kind and details->>'media_id'=entry_id::text and user_id=actor;
+  if previous is not distinct from emoji then return; end if;
+  delete from public.user_activities
+    where activity_type='reaction' and media_type=kind and details->>'media_id'=entry_id::text and user_id=actor;
+  if emoji is not null then
+    insert into public.user_activities(user_id,activity_type,media_type,media_title,details)
+    values (actor,'reaction',kind,entry.title,jsonb_build_object('media_id',entry_id,
+      'media_year',extract(year from entry.added),'mode',0,'recipient_id',entry.user_id,'emoji',emoji));
+  end if;
+end $$;
+revoke all on function public.set_review_reaction(text,bigint,text) from public, anon;
+grant execute on function public.set_review_reaction(text,bigint,text) to authenticated;
+
+create or replace function public.review_reactions(kind text, entry_ids bigint[])
+returns table(entry_id bigint, reactions jsonb) language sql stable security invoker set search_path = '' as $$
+  select (a.details->>'media_id')::bigint,
+    jsonb_agg(jsonb_build_object('emoji',a.details->>'emoji','username',p.username,
+      'mine',a.user_id=auth.uid()) order by a.created_at)
+  from public.user_activities a left join public.profiles p on p.id=a.user_id
+  where a.activity_type='reaction' and a.media_type=kind
+    and a.details->>'media_id'=any(entry_ids::text[])
+  group by a.details->>'media_id'
+$$;
+
+create or replace function public.sync_review_reactions()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op='DELETE' or new.backlogged is distinct from 0 or new.user_id<>old.user_id
+     or new.id<>old.id or not public.has_public_review(new.rating,new.notes) then
+    delete from public.user_activities where activity_type='reaction' and media_type=tg_table_name
+      and details->>'media_id'=old.id::text;
+  elsif new.title is distinct from old.title or new.added is distinct from old.added then
+    update public.user_activities set media_title=new.title,
+      details=details || jsonb_build_object('media_year',extract(year from new.added))
+    where activity_type='reaction' and media_type=tg_table_name and details->>'media_id'=old.id::text;
+  end if;
+  return null;
+end $$;
+
+do $$
+declare kind text;
+begin
+  foreach kind in array array['games','movies','shows','books','music'] loop
+    execute format('drop trigger if exists sync_review_reactions on public.%I', kind);
+    execute format('create trigger sync_review_reactions after delete or update on public.%I
+      for each row execute function public.sync_review_reactions()', kind);
+  end loop;
+end $$;
+revoke execute on function public.review_reactions(text,bigint[]),
+  public.has_public_review(real,text), public.sync_review_reactions() from public, anon;
+grant execute on function public.review_reactions(text,bigint[]) to authenticated;
+commit;

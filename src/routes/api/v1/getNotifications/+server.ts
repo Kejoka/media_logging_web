@@ -98,7 +98,8 @@ export async function POST({ locals: { supabase, safeGetSession } }) {
 			followedActivitiesRes,
 			followActivitiesRes,
 			recommendationActivitiesRes,
-			recommendationResponsesRes
+			recommendationResponsesRes,
+			reactionRes
 		] = await Promise.all([
 			followedActivitiesPromise,
 			supabase
@@ -119,9 +120,20 @@ export async function POST({ locals: { supabase, safeGetSession } }) {
 				.eq('activity_type', 'recommendation_response')
 				.gte('created_at', fourteenDaysAgo.toISOString())
 				.order('created_at', { ascending: false })
-				.limit(200)
+				.limit(200),
+			notificationPreferences.reactions
+				? supabase
+						.from('user_activities')
+						.select(baseActivitySelect)
+						.eq('activity_type', 'reaction')
+						.eq('details->>recipient_id', session.user.id)
+						.gte('created_at', fourteenDaysAgo.toISOString())
+						.order('created_at', { ascending: false })
+						.limit(100)
+				: Promise.resolve({ data: [], error: null })
 		]);
 
+		if (reactionRes.error) throw reactionRes.error;
 		if (followedActivitiesRes.error) throw followedActivitiesRes.error;
 		if (followActivitiesRes.error) throw followActivitiesRes.error;
 		if (recommendationActivitiesRes.error) throw recommendationActivitiesRes.error;
@@ -161,7 +173,8 @@ export async function POST({ locals: { supabase, safeGetSession } }) {
 			...(activities || []),
 			...uniqueFollowActivities,
 			...uniqueIncomingRecommendations,
-			...uniqueSenderResponses
+			...uniqueSenderResponses,
+			...(reactionRes.data || [])
 		];
 
 		// Get user's dismissed activities

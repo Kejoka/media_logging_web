@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { afterNavigate, beforeNavigate, goto, invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { browser, dev } from '$app/environment';
+	import { browser, dev } from '$app/env';
 	import { page } from '$app/state';
 	import Account from '#lib/Icons/account.svelte';
 	import Back from '#lib/Icons/back.svelte';
@@ -208,7 +208,7 @@
 
 <!-- Main Div -->
 <div
-	class="flex h-screen flex-col"
+	class="app-shell flex flex-col"
 	style={`--modal-top-gap: ${MODAL_SPACING.top}; --modal-bottom-gap: ${MODAL_SPACING.bottom}; --modal-horizontal-gap: ${MODAL_SPACING.horizontal}; --modal-max-width: ${MODAL_SPACING.maxWidth}`}
 >
 	{#if !$is_auth_page && session}

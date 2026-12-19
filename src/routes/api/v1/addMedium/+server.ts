@@ -38,7 +38,9 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					.select()
 					.single();
 				if (error.data && session?.user.id) {
-					await recalculateRewatchForMedium(supabase, 'games', session.user.id, error.data);
+					await recalculateRewatchForMedium(supabase, 'games', session.user.id, error.data, {
+						ignoreOverrideRowId: error.data.id
+					});
 				}
 
 				// Log activity for notifications
@@ -78,7 +80,9 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					.single();
 
 				if (error.data && session?.user.id) {
-					await recalculateRewatchForMedium(supabase, 'movies', session.user.id, error.data);
+					await recalculateRewatchForMedium(supabase, 'movies', session.user.id, error.data, {
+						ignoreOverrideRowId: error.data.id
+					});
 				}
 
 				// Log activity for notifications
@@ -120,7 +124,9 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					.single();
 
 				if (error.data && session?.user.id) {
-					await recalculateRewatchForMedium(supabase, 'shows', session.user.id, error.data);
+					await recalculateRewatchForMedium(supabase, 'shows', session.user.id, error.data, {
+						ignoreOverrideRowId: error.data.id
+					});
 				}
 
 				// Log activity for notifications
@@ -163,7 +169,9 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					.single();
 
 				if (error.data && session?.user.id) {
-					await recalculateRewatchForMedium(supabase, 'books', session.user.id, error.data);
+					await recalculateRewatchForMedium(supabase, 'books', session.user.id, error.data, {
+						ignoreOverrideRowId: error.data.id
+					});
 				}
 
 				// Log activity for notifications
@@ -211,7 +219,9 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 				}
 
 				if (error.data && session?.user.id) {
-					await recalculateRewatchForMedium(supabase, 'music', session.user.id, error.data);
+					await recalculateRewatchForMedium(supabase, 'music', session.user.id, error.data, {
+						ignoreOverrideRowId: error.data.id
+					});
 				}
 
 				if (error.data) {

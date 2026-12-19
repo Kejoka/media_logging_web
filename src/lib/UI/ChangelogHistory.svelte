@@ -51,7 +51,7 @@
 		onclick={(event) => event.target === event.currentTarget && closeHistory()}
 	>
 		<div
-			class="max-h-[min(80vh,42rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/10 bg-base-300 shadow-2xl"
+			class="flex max-h-[min(80vh,42rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-base-300 shadow-2xl"
 			role="dialog"
 			tabindex="-1"
 			aria-modal="true"
@@ -59,7 +59,7 @@
 			aria-describedby="changelog-history-summary"
 		>
 			<div
-				class="flex items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6"
+				class="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6"
 			>
 				<div>
 					<p class="mb-1 text-xs font-semibold tracking-[0.18em] text-blue-300 uppercase">
@@ -79,7 +79,7 @@
 				</button>
 			</div>
 
-			<div class="space-y-5 px-5 py-5 sm:px-6 sm:py-6">
+			<div class="changelog-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
 				<p id="changelog-history-summary" class="text-sm leading-6 text-neutral-300">
 					{selectedRelease.summary}
 				</p>
@@ -94,28 +94,55 @@
 					{/each}
 				</ul>
 
-				<div class="flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-					<button
-						type="button"
-						class="btn btn-ghost btn-sm"
-						disabled={selectedIndex >= allReleaseNotes.length - 1}
-						onclick={showPrevious}
-					>
-						← Älter
-					</button>
-					<span class="text-xs text-neutral-500">
-						{selectedIndex + 1} / {allReleaseNotes.length}
-					</span>
-					<button
-						type="button"
-						class="btn btn-ghost btn-sm"
-						disabled={selectedIndex === 0}
-						onclick={showNext}
-					>
-						Neuer →
-					</button>
-				</div>
+			</div>
+
+			<div
+				class="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-5 py-3 sm:px-6"
+			>
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm"
+					disabled={selectedIndex >= allReleaseNotes.length - 1}
+					onclick={showPrevious}
+				>
+					← Älter
+				</button>
+				<span class="text-xs text-neutral-500">
+					{selectedIndex + 1} / {allReleaseNotes.length}
+				</span>
+				<button
+					type="button"
+					class="btn btn-ghost btn-sm"
+					disabled={selectedIndex === 0}
+					onclick={showNext}
+				>
+					Neuer →
+				</button>
 			</div>
 		</div>
 	</div>
 {/if}
+
+<style>
+	.changelog-scroll {
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--color-base-content) 30%, transparent) transparent;
+	}
+
+	.changelog-scroll::-webkit-scrollbar {
+		width: 4px;
+	}
+
+	.changelog-scroll::-webkit-scrollbar-track {
+		background: transparent;
+	}
+
+	.changelog-scroll::-webkit-scrollbar-thumb {
+		border-radius: 9999px;
+		background-color: color-mix(in srgb, var(--color-base-content) 30%, transparent);
+	}
+
+	.changelog-scroll::-webkit-scrollbar-thumb:hover {
+		background-color: color-mix(in srgb, var(--color-base-content) 50%, transparent);
+	}
+</style>

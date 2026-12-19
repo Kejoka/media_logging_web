@@ -104,9 +104,9 @@
 			<input type="hidden" name="notification_settings_submitted" value="true" />
 			<div class="space-y-5">
 				<div>
-					<label for="username" class="mb-1.5 block text-sm font-medium text-neutral-300"
-						>Benutzername</label
-					>
+					<label for="username" class="mb-1.5 block text-sm font-medium text-neutral-300">
+						Benutzername
+					</label>
 					<input
 						id="username"
 						name="username"
@@ -133,9 +133,9 @@
 					>
 						<span>
 							<span class="block">Benachrichtigungen anzeigen</span>
-							<span class="mt-0.5 block text-xs text-neutral-500"
-								>Deaktivieren, um keine Benachrichtigungen zu erhalten.</span
-							>
+							<span class="mt-0.5 block text-xs text-neutral-500">
+								Deaktivieren, um keine Benachrichtigungen zu erhalten.
+							</span>
 						</span>
 						<input
 							id="notifications_enabled"
@@ -148,6 +148,17 @@
 					</label>
 
 					<div class="mt-3 space-y-2">
+						<label
+							class="flex cursor-pointer items-center justify-between rounded-md border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-neutral-200 transition hover:bg-white/10"
+						>
+							Reaktionen auf meine Reviews
+							<input
+								type="checkbox"
+								class="checkbox checkbox-sm"
+								name="notification_reactions"
+								bind:checked={notificationPreferences.reactions}
+							/>
+						</label>
 						{#each MEDIA_TYPE_ORDER as mediaType (mediaType)}
 							<details class="rounded-md border border-white/10 bg-white/5">
 								<summary

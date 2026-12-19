@@ -18,6 +18,49 @@ export const MODAL_SPACING = {
 	maxWidth: '42rem'
 } as const;
 
+/** Serialize a calendar date for timestamp-without-time-zone database columns. */
+export function formatLocalDateTimeForStorage(date: Date): string {
+	const pad = (part: number) => String(part).padStart(2, '0');
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T00:00:00`;
+}
+
+/** Read a stored date as local calendar time, recovering dates saved as UTC by older clients. */
+export function parseStoredDateForPicker(
+	value: string | null | undefined,
+	options: { recoverLegacyUtcDate?: boolean } = {}
+): Date {
+	if (!value) {
+		return new Date();
+	}
+
+	const localTimestamp =
+		/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?$/.exec(value);
+	if (localTimestamp) {
+		const [, yearPart, monthPart, dayPart, hourPart, minutePart, secondPart = '0', fraction = '0'] =
+			localTimestamp;
+		const year = Number(yearPart);
+		const month = Number(monthPart) - 1;
+		const day = Number(dayPart);
+		const hour = Number(hourPart);
+		const minute = Number(minutePart);
+		const second = Number(secondPart);
+		const millisecond = Number(`0.${fraction}`) * 1000;
+
+		if (
+			options.recoverLegacyUtcDate &&
+			(hour !== 0 || minute !== 0 || second !== 0 || millisecond !== 0)
+		) {
+			const utcDate = new Date(Date.UTC(year, month, day, hour, minute, second, millisecond));
+			return new Date(utcDate.getFullYear(), utcDate.getMonth(), utcDate.getDate());
+		}
+
+		return new Date(year, month, day, hour, minute, second, millisecond);
+	}
+
+	const parsed = new Date(value);
+	return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 export type MediaType = (typeof MEDIA_TYPE_ORDER)[number];
 
 export type NotificationMediaPreferences = {
@@ -27,7 +70,7 @@ export type NotificationMediaPreferences = {
 
 export type NotificationPreferences = {
 	[type in MediaType]: NotificationMediaPreferences;
-};
+} & { reactions: boolean };
 
 export function isMediaType(value: string): value is MediaType {
 	return MEDIA_TYPE_ORDER.includes(value as MediaType);
@@ -72,23 +115,26 @@ export function normalize_notification_preferences(value: unknown): Notification
 	const raw_preferences =
 		raw_value && typeof raw_value === 'object' ? (raw_value as Record<string, unknown>) : {};
 
-	return Object.fromEntries(
-		MEDIA_TYPE_ORDER.map((media_type) => {
-			const raw_media_preferences = raw_preferences[media_type];
-			const media_preferences =
-				raw_media_preferences && typeof raw_media_preferences === 'object'
-					? (raw_media_preferences as Record<string, unknown>)
-					: {};
+	return {
+		reactions: raw_preferences.reactions !== false,
+		...Object.fromEntries(
+			MEDIA_TYPE_ORDER.map((media_type) => {
+				const raw_media_preferences = raw_preferences[media_type];
+				const media_preferences =
+					raw_media_preferences && typeof raw_media_preferences === 'object'
+						? (raw_media_preferences as Record<string, unknown>)
+						: {};
 
-			return [
-				media_type,
-				{
-					backlog_adds: media_preferences.backlog_adds !== false,
-					regular_adds: media_preferences.regular_adds !== false
-				}
-			];
-		})
-	) as NotificationPreferences;
+				return [
+					media_type,
+					{
+						backlog_adds: media_preferences.backlog_adds !== false,
+						regular_adds: media_preferences.regular_adds !== false
+					}
+				];
+			})
+		)
+	} as NotificationPreferences;
 }
 
 const MUSIC_GENRE_SPECIAL_CASES: Record<string, string> = {

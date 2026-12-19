@@ -45,6 +45,23 @@ const releaseNotes: Record<string, ReleaseNote> = {
 			'Die Interaktion mit der Bewertungsnanzeige wurde für Touchbedienung mit.. unpräzisen Fingern verbessert. ',
 			'Die Graphen der Statistikansicht wurden mit 0 als Basiswert versehen. '
 		]
+	},
+	'2.5.0': {
+		version: '2.5.0',
+		title: 'Review-Reaktionen, Manuelle Rewatches und bessere Musiksuche',
+		summary: 'Zeig anderen, was du von ihrer Review hältst.',
+		items: [
+			'Klappe eine Review auf und wähle eine Reaktion. Das geht auch bei reinen Sternebewertungen. Ein kompakter Reaktions-Schnellzugriff und eine kuratierte Emoji-Auswahl machen das Reagieren einfach. Tippe auf die Anzahl, um zu sehen, wer wie reagiert hat.',
+			'Im Social-Dialog siehst du jetzt auch die Bewertung deiner Followings für den jeweiligen Titel.',
+			'Lange Benutzernamen werden in Listen gekürzt, damit die Oberfläche übersichtlich bleibt.',
+			'Die dunkle Oberfläche und Systemleisten sind besser auf Android Geräte abgestimmt.',
+			'Benachrichtigungen über Reaktionen auf deine Reviews kannst du in den Einstellungen ausschalten.',
+			'Du kannst jetzt nach Artist, Titel oder beidem in beliebiger Reihenfolge suchen.',
+			'Exakte Treffer landen weiter oben. Bei der Suche nach einem Artist siehst du häufiger die bekannten Alben vor Live-Aufnahmen und Remixen.',
+			'Beim Scrollen überspringt die Musiksuche keine Treffer mehr.',
+			'Der Datumswähler reagiert beim Scrollen präziser und springt pro Mausradschritt nur noch um einen Tag, Monat oder ein Jahr.',
+			'In den erweiterten Feldern kannst du frühere, hier nicht erfasste Einträge zählen. Der Gesamtzähler und Rewatch-Status gelten für alle Einträge desselben Titels, und der Wert lässt sich von jedem Eintrag aus ändern.'
+		]
 	}
 };
 

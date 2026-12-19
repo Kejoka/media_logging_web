@@ -40,6 +40,7 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 				.from('user_activities')
 				.delete()
 				.eq('user_id', session?.user.id)
+				.neq('activity_type', 'reaction')
 				.eq('details->>media_id', medium_id);
 		}
 

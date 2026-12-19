@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ReviewReactions from '../ReviewReactions.svelte';
 	import { type mediaObject, type OfflineChangeObject } from '#lib/dbUtils.ts';
 	import { createEventDispatcher, onMount } from 'svelte';
 	import StarRating from '#lib/UI/Stars_modified/Stars.svelte';
@@ -354,6 +355,9 @@
 					<p class="mt-3 text-sm text-base-content/60">Die Review-Notizen sind privat</p>
 				{:else if !own_profile}
 					<p class="mt-3 text-sm text-base-content/60">Keine Review-Notizen vorhanden.</p>
+				{/if}
+				{#if current_mode === 0 && medium.id && ((medium.rating ?? 0) > 0 || decodedNotes.bubbles.some((note) => !note.private))}
+					<ReviewReactions id={medium.id} owner={own_profile} />
 				{/if}
 				{#if own_profile}
 					<div class="mt-3 flex flex-wrap justify-evenly gap-2">

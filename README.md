@@ -6,6 +6,14 @@ The setup for this project is quite extensive. If you wish to see the applicatio
 
 [Media Logging Demo](https://media-logging-web.pages.dev)
 
+### Local development port
+
+Set `DEV_PORT=5174` in `.env.local` or `.env` and restart `npm run dev`.
+Open `http://localhost:5174`. Choose any available port from 1 to 65535.
+An explicit port fails fast if occupied. Leave it unset for Vite's automatic port selection.
+For signup and password reset emails, allow the chosen local callback URL
+(`http://localhost:5174/auth/callback`) in Supabase's redirect settings.
+
 ### Setup
 
 In order for this project to work you must create a `.env` File containing the following parameters:
@@ -33,6 +41,11 @@ In order to get all those keys please refer to the respective api host's website
 - [IGDB](https://api-docs.igdb.com/#getting-started)
 
 ### Supabase setup guide
+
+For an existing v2.4 installation, run the final `Review reactions (v2.5.0)`
+section of [DB_SCHEMA.sql](DB_SCHEMA.sql#L677) through `commit;` in the
+Supabase SQL Editor before deploying the app. Each reaction is stored as a
+single activity. Dismissing its notification leaves the reaction on the review.
 
 Follow these steps to set up Supabase from scratch:
 

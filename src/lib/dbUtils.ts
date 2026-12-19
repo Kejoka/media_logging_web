@@ -60,6 +60,7 @@ export type mediaObject = {
 	trophy?: number;
 	notes?: string;
 	is_rewatch?: boolean;
+	untracked_rewatch_count?: number;
 	rewatch_count?: number;
 	// Duplicate types used to allow porting from the Flutter .db files to the new structure used in supabase and indexedDB
 	averageRating?: number;

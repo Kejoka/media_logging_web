@@ -246,7 +246,9 @@
 										class="min-w-0 flex-1 text-left text-sm text-neutral-100 transition hover:text-white"
 										onclick={() => openProfile(user.username)}
 									>
-										<span class="block truncate" title={user.username}>{user.username}</span>
+										<span class="block min-w-0 truncate" title={user.username}
+											>{user.username}</span
+										>
 									</button>
 									<button
 										type="button"
@@ -291,7 +293,9 @@
 										class="min-w-0 flex-1 text-left text-sm text-neutral-100 transition hover:text-white"
 										onclick={() => openProfile(user.username)}
 									>
-										<span class="block truncate" title={user.username}>{user.username}</span>
+										<span class="block min-w-0 truncate" title={user.username}
+											>{user.username}</span
+										>
 									</button>
 									<button
 										type="button"
@@ -332,7 +336,9 @@
 										class="min-w-0 flex-1 text-left text-sm text-neutral-100 transition hover:text-white"
 										onclick={() => openProfile(user.username)}
 									>
-										<span class="block truncate" title={user.username}>{user.username}</span>
+										<span class="block min-w-0 truncate" title={user.username}
+											>{user.username}</span
+										>
 									</button>
 									<button
 										type="button"

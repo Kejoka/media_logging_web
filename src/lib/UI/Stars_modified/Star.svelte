@@ -7,6 +7,7 @@
 	width={starConfig.size}
 	viewBox="0 -10 187.673 179.503"
 	height={starConfig.size}
+	style="forced-color-adjust: none"
 >
 	{#if fillPercentage < 1 && fillPercentage > 0}
 		<defs>

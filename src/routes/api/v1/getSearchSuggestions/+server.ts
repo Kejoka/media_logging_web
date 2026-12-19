@@ -1,3 +1,4 @@
+import { musicSearchParams, musicPage, type MusicReleaseGroup } from '#lib/musicSearch.js';
 import {
 	PRIVATE_IGDB_CLIENT,
 	PRIVATE_IGDB_SECRET,
@@ -24,17 +25,6 @@ const musicBrainzApi = new MusicBrainzApi({
 	appContactInfo: MUSICBRAINZ_CONTACT
 });
 const coverArtArchiveApi = new CoverArtArchiveApi();
-
-type MusicReleaseGroup = {
-	id?: string;
-	title?: string;
-	'first-release-date'?: string;
-	'primary-type'?: string;
-	'artist-credit'?: Array<{ name?: string }>;
-	genres?: Array<{ name?: string }>;
-	tags?: Array<{ name?: string }>;
-	rating?: { value?: number | null };
-};
 
 type OpenLibraryDoc = {
 	key?: string;
@@ -579,23 +569,17 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					search_results.push(...mergeBookResults(candidates, search_val));
 					return new Response(JSON.stringify(search_results));
 				case 'music': {
-					const music_response = await musicBrainzApi.search('release-group', {
-						query: search_val,
-						limit: 50,
-						offset: Math.max(search_page - 1, 0) * 50,
+					const params = musicSearchParams(search_val, search_page);
+					if (!params) return Response.json([]);
+					const response = await musicBrainzApi.search('release-group', {
+						...params,
 						inc: ['artist-credits', 'genres', 'ratings']
 					});
-					const music_groups = (music_response['release-groups'] || []) as MusicReleaseGroup[];
-					const music_candidates: mediaObject[] = [];
-					for (const group of music_groups) {
-						const mappedMusic = mapMusicReleaseGroupToMedia(group);
-						if (mappedMusic) {
-							music_candidates.push(mappedMusic);
-						}
-						if (music_candidates.length >= 20) break;
-					}
-					search_results.push(...(await Promise.all(music_candidates.map(addMusicCoverArt))));
-					return new Response(JSON.stringify(search_results));
+					const groups = (response['release-groups'] || []) as MusicReleaseGroup[];
+					const candidates = musicPage(groups, search_val, search_page)
+						.map(mapMusicReleaseGroupToMedia)
+						.filter((item): item is mediaObject => item !== null);
+					return Response.json(await Promise.all(candidates.map(addMusicCoverArt)));
 				}
 				default:
 					break;

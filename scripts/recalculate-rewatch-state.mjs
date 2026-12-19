@@ -42,10 +42,16 @@ const SERVICE_ROLE_KEY =
 	process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const CONFIG = {
-	games: { select: 'id, user_id, added, igdbid', getKey: (row) => row.igdbid },
-	movies: { select: 'id, user_id, added, tmdbid', getKey: (row) => row.tmdbid },
+	games: {
+		select: 'id, user_id, added, igdbid, untracked_rewatch_count',
+		getKey: (row) => row.igdbid
+	},
+	movies: {
+		select: 'id, user_id, added, tmdbid, untracked_rewatch_count',
+		getKey: (row) => row.tmdbid
+	},
 	shows: {
-		select: 'id, user_id, added, tmdbid, seasons',
+		select: 'id, user_id, added, tmdbid, seasons, untracked_rewatch_count',
 		getKey: (row) => {
 			if (row.tmdbid == null) {
 				return null;
@@ -57,15 +63,21 @@ const CONFIG = {
 			return seasonKey ? `${row.tmdbid}:${seasonKey}` : `${row.tmdbid}:unknown:${row.id}`;
 		}
 	},
-	books: { select: 'id, user_id, added, gbid', getKey: (row) => row.gbid },
-	music: { select: 'id, user_id, added, mbid', getKey: (row) => row.mbid }
+	books: {
+		select: 'id, user_id, added, gbid, untracked_rewatch_count',
+		getKey: (row) => row.gbid
+	},
+	music: {
+		select: 'id, user_id, added, mbid, untracked_rewatch_count',
+		getKey: (row) => row.mbid
+	}
 };
 
 function usage() {
 	console.log(`
 Usage:
   node scripts/recalculate-rewatch-state.mjs          # dry run
-  node scripts/recalculate-rewatch-state.mjs --apply  # rewrite is_rewatch and rewatch_count
+  node scripts/recalculate-rewatch-state.mjs --apply  # rewrite rewatch flags and counts
 
 Required env:
   PUBLIC_SUPABASE_URL or EDGE_SUPABASE_URL
@@ -103,10 +115,10 @@ async function recalculateTable(supabase, table, config) {
 	const rows = data ?? [];
 	for (const row of rows) {
 		const keyPart = config.getKey(row);
-		if (keyPart == null || keyPart === '') {
-			continue;
-		}
-		const key = `${row.user_id}:${keyPart}`;
+		const key =
+			keyPart == null || keyPart === ''
+				? `${row.user_id}:unlinked:${row.id}`
+				: `${row.user_id}:${keyPart}`;
 		const groupRows = groups.get(key) ?? [];
 		groupRows.push(row);
 		groups.set(key, groupRows);
@@ -116,9 +128,18 @@ async function recalculateTable(supabase, table, config) {
 	let updatedRows = 0;
 	for (const groupRows of groups.values()) {
 		const sortedRows = [...groupRows].sort(compareRows);
-		const count = sortedRows.length;
+		const previousCount = Math.max(
+			0,
+			...sortedRows.map((row) => Number(row.untracked_rewatch_count) || 0)
+		);
+		const count = sortedRows.length + previousCount;
 		for (let index = 0; index < sortedRows.length; index += 1) {
-			const update = { is_rewatch: index > 0, rewatch_count: count };
+			const row = sortedRows[index];
+			const update = {
+				untracked_rewatch_count: previousCount,
+				is_rewatch: index > 0 || previousCount > 0,
+				rewatch_count: count
+			};
 			changedRows += 1;
 			if (!APPLY) {
 				continue;
@@ -126,7 +147,7 @@ async function recalculateTable(supabase, table, config) {
 			const { data: updated, error: updateError } = await supabase
 				.from(table)
 				.update(update)
-				.eq('id', sortedRows[index].id)
+				.eq('id', row.id)
 				.select('id');
 			if (updateError) {
 				throw updateError;

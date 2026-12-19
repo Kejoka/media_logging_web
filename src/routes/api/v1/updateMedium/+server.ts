@@ -1,5 +1,5 @@
 import { format_music_genres, validate_and_trim_field } from '#lib/utils.js';
-import { recalculateRewatchForMedium } from '#lib/server/rewatch.ts';
+import { areSameRewatchGroup, recalculateRewatchForMedium } from '#lib/server/rewatch.ts';
 
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ request, locals: { supabase, safeGetSession } }) {
@@ -16,6 +16,22 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 	if (!medium_fields_to_update) {
 		return new Response('Missing medium_fields_to_update payload', { status: 400 });
 	}
+	const hasUntrackedRewatchCount = Object.hasOwn(
+		medium_fields_to_update,
+		'untracked_rewatch_count'
+	);
+	const untrackedRewatchCount = medium_fields_to_update.untracked_rewatch_count;
+	if (
+		hasUntrackedRewatchCount &&
+		(!Number.isSafeInteger(untrackedRewatchCount) ||
+			untrackedRewatchCount < 0 ||
+			untrackedRewatchCount > 2_147_483_647)
+	) {
+		return new Response('Invalid untracked_rewatch_count', { status: 400 });
+	}
+	const untrackedRewatchUpdate = hasUntrackedRewatchCount
+		? { untracked_rewatch_count: untrackedRewatchCount }
+		: {};
 	const { session } = await safeGetSession();
 	let error;
 	try {
@@ -35,14 +51,41 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 				.single();
 			previousMedium = data;
 		}
+		const rewatchGroupChanged = previousMedium
+			? !areSameRewatchGroup(
+					current_medium as 'games' | 'movies' | 'shows' | 'books' | 'music',
+					previousMedium,
+					medium_fields_to_update
+				)
+			: false;
+		const rewatchOptions: {
+			manualOverrideCount?: number;
+			ignoreOverrideRowId?: number;
+		} = {};
+		if (
+			hasUntrackedRewatchCount &&
+			previousMedium &&
+			untrackedRewatchCount !== Number(previousMedium.untracked_rewatch_count ?? 0)
+		) {
+			rewatchOptions.manualOverrideCount = untrackedRewatchCount;
+		}
+		if (rewatchGroupChanged && typeof medium_fields_to_update.id === 'number') {
+			rewatchOptions.ignoreOverrideRowId = medium_fields_to_update.id;
+		}
 		const recalculateAffectedRewatchGroups = async (
 			medium: 'games' | 'movies' | 'shows' | 'books' | 'music'
 		) => {
 			if (!session?.user.id) return;
-			if (previousMedium) {
+			if (previousMedium && rewatchGroupChanged) {
 				await recalculateRewatchForMedium(supabase, medium, session.user.id, previousMedium);
 			}
-			await recalculateRewatchForMedium(supabase, medium, session.user.id, medium_fields_to_update);
+			await recalculateRewatchForMedium(
+				supabase,
+				medium,
+				session.user.id,
+				medium_fields_to_update,
+				rewatchOptions
+			);
 		};
 
 		// Normalize all optional text fields before persisting to keep server-side data consistent.
@@ -61,10 +104,12 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 						...(medium_fields_to_update.trophy !== undefined
 							? { trophy: medium_fields_to_update.trophy }
 							: {}),
+						...untrackedRewatchUpdate,
 						added: validate_and_trim_field(medium_fields_to_update.added, new Date().toISOString()),
 						notes: validate_and_trim_field(medium_fields_to_update.notes, null)
 					})
 					.eq('id', medium_fields_to_update.id);
+				if (error.error) throw error.error;
 				await recalculateAffectedRewatchGroups('games');
 				return new Response(JSON.stringify(error));
 			case 'movies':
@@ -77,10 +122,12 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 						release: validate_and_trim_field(medium_fields_to_update.release, null),
 						genres: validate_and_trim_field(medium_fields_to_update.genres, null),
 						averagerating: medium_fields_to_update.averagerating ?? null,
+						...untrackedRewatchUpdate,
 						added: validate_and_trim_field(medium_fields_to_update.added, new Date().toISOString()),
 						notes: validate_and_trim_field(medium_fields_to_update.notes, null)
 					})
 					.eq('id', medium_fields_to_update.id);
+				if (error.error) throw error.error;
 				await recalculateAffectedRewatchGroups('movies');
 				return new Response(JSON.stringify(error));
 			case 'shows':
@@ -93,6 +140,7 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 						release: validate_and_trim_field(medium_fields_to_update.release, null),
 						genres: validate_and_trim_field(medium_fields_to_update.genres, null),
 						averagerating: medium_fields_to_update.averagerating ?? null,
+						...untrackedRewatchUpdate,
 						added: validate_and_trim_field(medium_fields_to_update.added, new Date().toISOString()),
 						notes: validate_and_trim_field(medium_fields_to_update.notes, null),
 						seasons: validate_and_trim_field(medium_fields_to_update.seasons, null),
@@ -103,6 +151,7 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 								: 0
 					})
 					.eq('id', medium_fields_to_update.id);
+				if (error.error) throw error.error;
 				await recalculateAffectedRewatchGroups('shows');
 				return new Response(JSON.stringify(error));
 			case 'books':
@@ -122,10 +171,12 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 							medium_fields_to_update.pagecount.toString().trim().length > 0
 								? medium_fields_to_update.pagecount
 								: null,
+						...untrackedRewatchUpdate,
 						added: validate_and_trim_field(medium_fields_to_update.added, new Date().toISOString()),
 						notes: validate_and_trim_field(medium_fields_to_update.notes, null)
 					})
 					.eq('id', medium_fields_to_update.id);
+				if (error.error) throw error.error;
 				await recalculateAffectedRewatchGroups('books');
 				return new Response(JSON.stringify(error));
 			case 'music':
@@ -142,10 +193,12 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 						release: validate_and_trim_field(medium_fields_to_update.release, null),
 						genres: format_music_genres(medium_fields_to_update.genres) ?? null,
 						averagerating: medium_fields_to_update.averagerating ?? null,
+						...untrackedRewatchUpdate,
 						added: validate_and_trim_field(medium_fields_to_update.added, new Date().toISOString()),
 						notes: validate_and_trim_field(medium_fields_to_update.notes, null)
 					})
 					.eq('id', medium_fields_to_update.id);
+				if (error.error) throw error.error;
 				await recalculateAffectedRewatchGroups('music');
 				return new Response(JSON.stringify(error));
 			default:
@@ -153,6 +206,6 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 		}
 	} catch (error) {
 		console.log(`Error on Endpoint updateMedium: \n ${error}`);
-		return new Response(String(error));
+		return new Response(String(error), { status: 500 });
 	}
 }
