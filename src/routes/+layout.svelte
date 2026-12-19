@@ -234,8 +234,8 @@
 	style={`--modal-top-gap: ${MODAL_SPACING.top}; --modal-bottom-gap: ${MODAL_SPACING.bottom}; --modal-horizontal-gap: ${MODAL_SPACING.horizontal}; --modal-max-width: ${MODAL_SPACING.maxWidth}`}
 >
 	{#if !$is_auth_page && session}
-		<nav class="sticky top-0 z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
-			<div class="relative flex h-[var(--header-row)] w-full items-center px-4 py-2">
+		<nav class="relative z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
+			<div class="relative flex min-h-12 w-full items-center px-4 py-2">
 				<!-- Left icons -->
 				<div class="z-10 flex min-w-0 items-center justify-start">
 					{#if $is_own_profile && !$is_account_page}
@@ -318,7 +318,7 @@
 
 	{#if $toastMessages.length > 0}
 		<div
-			class="fixed top-[calc(var(--header-top)+1rem)] right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
+			class="fixed top-[calc(var(--app-top)+1rem)] right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
 		>
 			{#each $toastMessages as toast (toast.id)}
 				<div

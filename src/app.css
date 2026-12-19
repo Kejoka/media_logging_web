@@ -14,9 +14,7 @@
 	accent-color: var(--color-accent);
 	--app-top: env(safe-area-inset-top, 0px);
 	--app-bottom: env(safe-area-inset-bottom, 0px);
-	--header-top: var(--app-top);
-	--header-row: 3rem;
-	--header-height: calc(var(--header-top) + var(--header-row));
+	--header-height: calc(var(--app-top) + 3rem);
 }
 
 html,
@@ -35,46 +33,31 @@ html {
 	box-sizing: border-box;
 	height: 100vh;
 	height: 100dvh;
+	padding-top: var(--app-top);
 	background-color: var(--color-base-300);
 }
 
-/* Home Screen WebKit can subtract the status bar from 100dvh even when
-   the document starts at the physical top of the display. */
-.ios-standalone .app-shell {
-	position: fixed;
-	inset: 0;
-	height: auto;
+/* Give WebKit a solid color to sample at the top of the viewport, including
+   before login. Clipping to empty text leaves the actual header untouched. */
+.ios-top-edge {
+	display: none;
 }
 
-/* Use the opaque navigation bar as WebKit's top edge. */
-.ios-standalone .app-shell > nav {
+.ios-standalone .ios-top-edge {
+	display: block;
 	position: fixed;
 	inset: 0 0 auto;
+	height: 12px;
+	z-index: 20;
+	pointer-events: none;
+	background-color: var(--color-base-300);
+	-webkit-background-clip: text;
+	background-clip: text;
 }
 
-.ios-standalone .app-shell > nav + main {
-	margin-top: var(--header-height);
-}
-
-.app-shell > nav {
-	padding-top: var(--header-top);
-}
-
-.app-shell > main:first-child {
-	padding-top: var(--app-top);
-}
-
-/* Some Home Screen windows start under the clock but end a status bar
-   short of the screen. Keep the controls clear of the fading edge without
-   growing the three navigation rows or counting the home indicator twice. */
+/* A clipped Home Screen viewport already ends above the home indicator. */
 html.ios-short-viewport {
-	--header-top: calc(var(--app-top) + 28px);
-	--header-row: 2.5rem;
 	--app-bottom: 0px;
-}
-
-.ios-short-viewport .app-shell main nav > [role='tablist'] {
-	padding-block: 0 2px;
 }
 
 html.ios-short-viewport:has(.dock-sticky),

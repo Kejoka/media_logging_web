@@ -11,6 +11,7 @@
 		<meta name="color-scheme" content="dark" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 		%sveltekit.head%
 		<script>
 			// Classify Home Screen launches before the first paint, including older installs.
@@ -19,6 +20,9 @@
 				(matchMedia('(display-mode: standalone)').matches &&
 					CSS.supports('-webkit-touch-callout', 'none'))
 			) {
+				// Let iOS place the web view inside its system bars on Home Screen launches.
+				document.querySelector('meta[name="viewport"]').content =
+					'width=device-width, initial-scale=1.0, viewport-fit=auto';
 				document.documentElement.classList.add('ios-standalone');
 			}
 
@@ -38,6 +42,7 @@
 	</head>
 
 	<body class="bg-base-300" data-sveltekit-preload-data="hover">
+		<div class="ios-top-edge" aria-hidden="true"></div>
 		<div style="display: contents">%sveltekit.body%</div>
 	</body>
 </html>
