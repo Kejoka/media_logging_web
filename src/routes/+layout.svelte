@@ -1,9 +1,9 @@
 <script lang="ts">
 	import '../app.css';
-	import { afterNavigate, beforeNavigate, goto, invalidate } from '$app/navigation';
+	import { afterNavigate, goto, invalidate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { browser, dev } from '$app/env';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import Account from '#lib/Icons/account.svelte';
 	import Back from '#lib/Icons/back.svelte';
 	import Icon from '#lib/Icons/Icon.svelte';
@@ -21,7 +21,6 @@
 		is_account_page,
 		is_auth_page,
 		is_own_profile,
-		is_profile_transition_loading,
 		is_profile_root_page,
 		route_profile_username
 	} from '../stores/uiState';
@@ -36,28 +35,22 @@
 	let followerPanelOpen = $state(false);
 	let unreadCount = $state(0);
 
-	function isProfileRoute(pathname: string | null | undefined): boolean {
-		if (!pathname) {
-			return false;
-		}
-		if (pathname === '/' || pathname === '/account' || pathname.startsWith('/auth/')) {
-			return false;
-		}
-		return /^\/[^/]+$/.test(pathname);
-	}
+	const profileLoading = $derived(
+		navigating.from?.route.id === '/[id]' || navigating.to?.route.id === '/[id]'
+	);
+	let repeatedMediaLink = $state(0);
+	const pageKey = $derived(
+		page.route.id === '/[id]'
+			? `${page.url.pathname}${page.url.search}:${repeatedMediaLink}`
+			: page.url.pathname
+	);
 
-	beforeNavigate((navigation) => {
-		const fromPath = navigation.from?.url.pathname ?? page.url.pathname;
-		const toPath = navigation.to?.url.pathname;
-		if (isProfileRoute(fromPath) || isProfileRoute(toPath)) {
-			is_profile_transition_loading.set(true);
-		}
-	});
-
-	afterNavigate((navigation) => {
-		const toPath = navigation.to?.url.pathname ?? page.url.pathname;
-		if (!isProfileRoute(toPath)) {
-			is_profile_transition_loading.set(false);
+	afterNavigate(({ from, to }) => {
+		notificationPanelOpen = false;
+		followerPanelOpen = false;
+		// Different reactions can point at the exact same review URL.
+		if (to?.url.searchParams.has('mediaId') && from?.url.href === to.url.href) {
+			repeatedMediaLink++;
 		}
 	});
 
@@ -212,7 +205,7 @@
 	style={`--modal-top-gap: ${MODAL_SPACING.top}; --modal-bottom-gap: ${MODAL_SPACING.bottom}; --modal-horizontal-gap: ${MODAL_SPACING.horizontal}; --modal-max-width: ${MODAL_SPACING.maxWidth}`}
 >
 	{#if !$is_auth_page && session}
-		<nav class="relative z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
+		<nav class="sticky top-0 z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
 			<div class="relative flex min-h-12 w-full items-center px-4 py-2">
 				<!-- Left icons -->
 				<div class="z-10 flex min-w-0 items-center justify-start">
@@ -289,7 +282,7 @@
 		</nav>
 	{/if}
 	<main class="flex min-h-0 flex-1 flex-col overflow-y-hidden">
-		{#key page.url.pathname}
+		{#key pageKey}
 			{@render children()}
 		{/key}
 	</main>
@@ -312,7 +305,7 @@
 		</div>
 	{/if}
 
-	{#if $is_profile_transition_loading}
+	{#if profileLoading}
 		<div
 			class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-base-300/85 backdrop-blur-sm"
 		>

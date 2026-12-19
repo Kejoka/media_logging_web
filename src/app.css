@@ -30,8 +30,13 @@ html {
 	box-sizing: border-box;
 	height: 100vh;
 	height: 100dvh;
-	padding-top: env(safe-area-inset-top, 0px);
 	background-color: var(--color-base-300);
+}
+
+/* Give installed iOS apps a solid header all the way to the status bar. */
+.app-shell > nav,
+.app-shell > main:first-child {
+	padding-top: env(safe-area-inset-top, 0px);
 }
 
 .app-shell nav {

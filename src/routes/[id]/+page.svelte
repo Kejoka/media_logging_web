@@ -10,7 +10,6 @@
 		current_medium as current_medium_store,
 		current_year as current_year_store,
 		enabled_media_types,
-		is_profile_transition_loading,
 		sorting_method as sorting_method_store
 	} from '../../stores/uiState';
 	import {
@@ -141,59 +140,36 @@
 		}
 	}
 
-	// Helper to scroll to and expand a media card
-	async function scrollToAndExpandCard(mediaId: string | number, mediaType: string | null) {
-		// Wait for DOM to be ready
-		await tick();
+	async function scrollToAndExpandCard(mediaId: string, medium: MediaType) {
+		const requestId = media_request_id;
+		const index = getMediaCodeIndex(medium);
+		const hasCard = () => media_data[index].some((item) => String(item.id) === mediaId);
 
-		// Find the card in the media data
-		const data_index = getMediaCodeIndex(mediaType || 'movies');
-		let card: mediaObject | undefined = media_data[data_index]?.find(
-			(m) => String(m.id) === String(mediaId)
-		);
-
-		while (!card && data_index >= 0 && media_has_more[data_index]) {
-			await fetchMoreData({
-				detail: { current_medium: (mediaType || 'movies') as MediaType }
-			} as CustomEvent<{ current_medium: MediaType }>);
-			await tick();
-			card = media_data[data_index]?.find((m) => String(m.id) === String(mediaId));
+		while (!hasCard() && media_has_more[index]) {
+			const previousCount = total_media_data[index].length;
+			await fetchMoreData(medium);
+			// Stop on failed, skipped or duplicate pages, and abandon stale links.
+			if (
+				requestId !== media_request_id ||
+				current_medium !== medium ||
+				total_media_data[index].length === previousCount
+			)
+				return;
 		}
 
-		if (!card) return;
-
-		// Select the card (trigger expansion)
-		last_selection = card;
-
-		// Wait a bit for DOM to update
 		await tick();
-
-		// Get the suffix for the media type
-		const suffixMap: Record<string, string> = {
+		if (requestId !== media_request_id || current_medium !== medium) return;
+		const suffix: Record<MediaType, string> = {
 			games: '_g',
 			movies: '_m',
 			shows: '_s',
 			books: '_b',
 			music: '_u'
 		};
-		const suffix = suffixMap[mediaType || 'movies'] || '_m';
-
-		// Find and expand the card by checking its radio button
-		const cardElement = document.getElementById(String(mediaId) + suffix);
-		if (cardElement instanceof HTMLInputElement) {
-			cardElement.checked = true;
-		}
-
-		// Scroll the card into view
-		const cardWrapper = document.querySelector(`[data-media-id="${mediaId}"]`);
-		if (cardWrapper) {
-			cardWrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
-		} else {
-			// Fallback: try to find the card by ID
-			const element = document.getElementById(String(mediaId) + suffix)?.closest('.px-2');
-			if (element) {
-				element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			}
+		const input = document.getElementById(mediaId + suffix[medium]);
+		if (input instanceof HTMLInputElement && carousel?.contains(input)) {
+			input.checked = true;
+			input.closest('.collapse')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 		}
 	}
 
@@ -366,8 +342,6 @@
 
 	// Load data and set up inital states depending on online status and sync status
 	onMount(async () => {
-		is_profile_transition_loading.set(true);
-		is_initializing = true;
 		const parsed_mode = Number(mode);
 		if (Number.isInteger(parsed_mode) && parsed_mode >= 0 && parsed_mode <= 2) {
 			current_mode = parsed_mode;
@@ -423,8 +397,8 @@
 			scrollToTab(current_tab_index);
 
 			// If mediaId is provided, scroll to and expand the card
-			if (mediaId && mediaType) {
-				void scrollToAndExpandCard(mediaId, mediaType);
+			if (mediaId && mediaType === current_medium && current_mode !== 2) {
+				void scrollToAndExpandCard(mediaId, current_medium);
 			}
 			if (current_mode === 2) {
 				void hydrateStatsData();
@@ -432,7 +406,6 @@
 
 			setTimeout(() => {
 				is_initializing = false;
-				is_profile_transition_loading.set(false);
 			}, 100);
 		});
 	});
@@ -440,7 +413,7 @@
 	onDestroy(() => {
 		clearTimeout(swipe_timeout);
 		clearTimeout(input_timeout);
-		is_profile_transition_loading.set(true);
+		media_request_id++;
 	});
 
 	function scrollToTab(index: number) {
@@ -811,8 +784,7 @@
 		}
 	}
 
-	async function fetchMoreData(event: CustomEvent<{ current_medium: MediaType }>) {
-		const medium_to_load = event.detail.current_medium;
+	async function fetchMoreData(medium_to_load: MediaType) {
 		const medium_index = getMediaCodeIndex(medium_to_load);
 		if (medium_index < 0 || media_loading_more[medium_index] || !media_has_more[medium_index]) {
 			return;
@@ -915,7 +887,7 @@
 						on:refresh={() => reloadVisibleMedia(current_mode === 1 ? 'Gesamt' : current_year)}
 						on:challenge_updated={handleChallengeUpdated}
 						on:challenge_deleted={handleChallengeDeleted}
-						on:fetchmore={fetchMoreData}
+						on:fetchmore={() => fetchMoreData(media_type)}
 					></CardList>
 				</div>
 			{/each}
