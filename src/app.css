@@ -12,8 +12,9 @@
 	/* This app is authored as dark-only; do not let mobile browsers auto-invert its colors. */
 	color-scheme: only dark;
 	accent-color: var(--color-accent);
-	--safe-top: env(safe-area-inset-top, 0px);
-	--app-top: var(--safe-top);
+	--app-top: env(safe-area-inset-top, 0px);
+	--header-row: 3rem;
+	--header-height: calc(var(--app-top) + var(--header-row));
 }
 
 html,
@@ -35,25 +36,23 @@ html {
 	background-color: var(--color-base-300);
 }
 
-/* WebKit can blur roughly 44px below the safe area on Home Screen launches.
-   Keep that band solid from first paint, even before the signed-in nav mounts. */
-.ios-status-bar {
-	display: none;
+/* Home Screen WebKit can subtract the status bar from 100dvh even when
+   the document starts at the physical top of the display. */
+.ios-standalone .app-shell {
+	position: fixed;
+	inset: 0;
+	height: auto;
 }
 
-@media (orientation: portrait) {
-	html.ios-standalone {
-		--app-top: calc(var(--safe-top) + 44px);
-	}
+/* Let WebKit sample the actual opaque bar at the top edge. Only the
+   system safe area belongs above the controls. */
+.ios-standalone .app-shell > nav {
+	position: fixed;
+	inset: 0 0 auto;
+}
 
-	.ios-standalone .ios-status-bar {
-		display: block;
-		position: fixed;
-		inset: 0 0 auto;
-		z-index: 20;
-		height: var(--app-top);
-		background-color: var(--color-base-300);
-	}
+.ios-standalone .app-shell > nav + main {
+	margin-top: var(--header-height);
 }
 
 .app-shell > nav,
@@ -62,11 +61,11 @@ html {
 }
 
 .header-panel {
-	top: calc(var(--app-top) + 3.5rem);
+	top: calc(var(--header-height) + 0.5rem);
 }
 
 .header-panel > div {
-	max-height: calc(100dvh - var(--app-top) - 5rem - env(safe-area-inset-bottom, 0px));
+	max-height: calc(100dvh - var(--header-height) - 2rem - env(safe-area-inset-bottom, 0px));
 }
 
 .app-shell nav {

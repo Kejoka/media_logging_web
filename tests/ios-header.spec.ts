@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('iOS Home Screen controls clear the status bar blur in portrait', async ({ page }) => {
+test('iOS Home Screen keeps a compact header and fills the viewport', async ({ page }) => {
 	const { BASE_URL = 'http://127.0.0.1:5173', TEST_USER, TEST_PW } = process.env;
 	test.skip(!TEST_USER || !TEST_PW, 'Requires TEST_USER and TEST_PW');
 
@@ -17,17 +17,28 @@ test('iOS Home Screen controls clear the status bar blur in portrait', async ({ 
 
 	const header = page.locator('.app-shell > nav');
 	await expect(header.getByText('Deine Medien')).toBeVisible();
+	// Reproduce a 59px status bar and the short 793px dynamic viewport from
+	// the 393 × 852 Home Screen capture. The shell should fill the screen.
+	await page.addStyleTag({ content: '.app-shell { height: 793px; }' });
 	for (const inset of [0, 59]) {
 		await page.evaluate((px) => {
-			document.documentElement.style.setProperty('--safe-top', px + 'px');
+			document.documentElement.style.setProperty('--app-top', px + 'px');
 		}, inset);
-		const firstControl = await header
-			.locator('svg, p')
-			.evaluateAll((nodes) => Math.min(...nodes.map((node) => node.getBoundingClientRect().top)));
-		expect(firstControl).toBeGreaterThanOrEqual(inset + 44);
-		await expect(page.locator('.ios-status-bar')).toHaveCSS('height', inset + 44 + 'px');
+		await expect(header).toHaveCSS('position', 'fixed');
+		await expect(header).toHaveCSS('padding-top', inset + 'px');
+		expect(await header.boundingBox()).toMatchObject({
+			x: 0,
+			y: 0,
+			width: 393,
+			height: inset + 48
+		});
+		expect(await page.locator('.app-shell > main').boundingBox()).toMatchObject({ y: inset + 48 });
+		const dock = page.locator('.dock-sticky');
+		await expect(dock).toBeVisible();
+		expect(await dock.evaluate((node) => node.getBoundingClientRect().bottom)).toBe(852);
 	}
 
+	await page.evaluate(() => document.documentElement.style.removeProperty('--app-top'));
 	await page.setViewportSize({ width: 852, height: 393 });
-	await expect(page.locator('.ios-status-bar')).toBeHidden();
+	await expect(header).toHaveCSS('height', '48px');
 });

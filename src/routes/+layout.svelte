@@ -206,7 +206,7 @@
 >
 	{#if !$is_auth_page && session}
 		<nav class="sticky top-0 z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
-			<div class="relative flex min-h-12 w-full items-center px-4 py-2">
+			<div class="relative flex h-[var(--header-row)] w-full items-center px-4 py-2">
 				<!-- Left icons -->
 				<div class="z-10 flex min-w-0 items-center justify-start">
 					{#if $is_own_profile && !$is_account_page}
