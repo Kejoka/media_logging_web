@@ -212,7 +212,7 @@
 	style={`--modal-top-gap: ${MODAL_SPACING.top}; --modal-bottom-gap: ${MODAL_SPACING.bottom}; --modal-horizontal-gap: ${MODAL_SPACING.horizontal}; --modal-max-width: ${MODAL_SPACING.maxWidth}`}
 >
 	{#if !$is_auth_page && session}
-		<nav class="sticky top-0 right-0 left-0 z-10 bg-base-300 shadow-lg shadow-black/30">
+		<nav class="relative z-10 shrink-0 bg-base-300 shadow-lg shadow-black/30">
 			<div class="relative flex min-h-12 w-full items-center px-4 py-2">
 				<!-- Left icons -->
 				<div class="z-10 flex min-w-0 items-center justify-start">
@@ -242,14 +242,14 @@
 				<!-- Centered title -->
 				{#if $is_own_profile && !$is_account_page}
 					<p
-						class="absolute top-1/2 left-1/2 w-[calc(100%-12rem)] -translate-x-1/2 -translate-y-1/2 truncate text-center text-lg font-bold whitespace-nowrap text-neutral-300 transition hover:text-neutral-400"
+						class="absolute inset-x-24 truncate text-center text-lg font-bold whitespace-nowrap text-neutral-300 transition-colors hover:text-neutral-400"
 					>
 						Deine Medien
 					</p>
 				{:else if !$is_own_profile && !$is_account_page && $is_profile_root_page}
 					<p
 						title={$route_profile_username + "'s Medien"}
-						class="absolute top-1/2 left-1/2 w-[calc(100%-12rem)] -translate-x-1/2 -translate-y-1/2 truncate text-center text-lg font-bold whitespace-nowrap text-neutral-300 transition hover:text-neutral-400"
+						class="absolute inset-x-24 truncate text-center text-lg font-bold whitespace-nowrap text-neutral-300 transition-colors hover:text-neutral-400"
 					>
 						{$route_profile_username + "'s"} Medien
 					</p>

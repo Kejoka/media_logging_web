@@ -108,7 +108,8 @@
 	let media_request_id = 0;
 	// Misc variables
 	let header_text = get_ui_mode_label_from_code(current_mode);
-	let input_timeout = setTimeout(function () {}, 0);
+	let input_timeout: ReturnType<typeof setTimeout>;
+	let swipe_timeout: ReturnType<typeof setTimeout>;
 	let is_initializing = true;
 	$: active_media_types = own_profile
 		? $enabled_media_types.length > 0
@@ -138,21 +139,6 @@
 		if (image instanceof HTMLImageElement && !image.src.endsWith('/placeholder.png')) {
 			image.src = '/placeholder.png';
 		}
-	}
-
-	// Helper to get tab index from media type
-	function getTabIndexFromMediaType(type: string | null): number {
-		if (!type) {
-			return 0;
-		}
-		const dynamic_index = active_media_types.findIndex((media_type) => media_type === type);
-		if (dynamic_index >= 0) {
-			return dynamic_index;
-		}
-		return Math.max(
-			active_media_types.findIndex((media_type) => media_type === 'movies'),
-			0
-		);
 	}
 
 	// Helper to scroll to and expand a media card
@@ -399,7 +385,6 @@
 		} else {
 			current_medium = fallback_medium;
 		}
-		current_tab_index = getTabIndexFromMediaType(current_medium);
 		// If year is provided from notification, use it
 		if (mediaYear && current_mode !== 1) {
 			current_year = String(mediaYear);
@@ -435,7 +420,7 @@
 			if (!carousel) {
 				return;
 			}
-			carousel.scrollLeft = carousel.clientWidth * current_tab_index;
+			scrollToTab(current_tab_index);
 
 			// If mediaId is provided, scroll to and expand the card
 			if (mediaId && mediaType) {
@@ -453,66 +438,64 @@
 	});
 
 	onDestroy(() => {
+		clearTimeout(swipe_timeout);
+		clearTimeout(input_timeout);
 		is_profile_transition_loading.set(true);
 	});
 
-	// Handles the switches between games, movies, shows and books
-	async function handleMediaSwitch(event: any) {
-		clearTimeout(input_timeout);
-		input_timeout = setTimeout(() => {
-			if (is_initializing) {
-				return;
+	function scrollToTab(index: number) {
+		// Override the carousel's smooth scrolling so a tap never visits intermediate tabs.
+		carousel.scrollTo({ left: index * carousel.clientWidth, behavior: 'instant' });
+	}
+
+	function handleMediaSwitch({ medium }: { medium: MediaType }) {
+		const index = active_media_types.indexOf(medium);
+		if (is_initializing || !carousel || index < 0) return;
+		clearTimeout(swipe_timeout);
+		scrollToTab(index);
+		selectMedium(medium);
+	}
+
+	function handleCarouselScroll() {
+		if (is_initializing || 'onscrollend' in carousel) return;
+		// Older browsers lack scrollend. Wait for native snapping to settle.
+		clearTimeout(swipe_timeout);
+		swipe_timeout = setTimeout(syncCarouselSelection, 100);
+	}
+
+	function syncCarouselSelection() {
+		if (is_initializing || !carousel?.clientWidth) return;
+		const index = Math.round(carousel.scrollLeft / carousel.clientWidth);
+		const medium = active_media_types[index];
+		if (medium) selectMedium(medium);
+	}
+
+	function selectMedium(medium: MediaType) {
+		if (medium === current_medium) return;
+		current_medium = medium;
+		// YearBar Data
+		if (current_mode != 1) {
+			years_in_db = getYearsForCurrentMedium(current_year);
+			current_year =
+				years_in_db.find((obj) => obj.active == true)?.year || String(new Date().getFullYear());
+		} else {
+			years_in_db = years_in_db.slice(-1);
+		}
+		form_text = get_media_type_display_label(current_medium);
+		// Year Filter
+		if (isNaN(Number(current_year))) {
+			for (let [index, media] of total_media_data.entries()) {
+				media_data[index] = media;
 			}
-			if (!carousel) {
-				return;
+		} else {
+			for (let [index, media] of total_media_data.entries()) {
+				media_data[index] = media.filter((obj) => obj.added?.substring(0, 4) == current_year);
 			}
-			if (event.type == 'scroll') {
-				if (carousel.clientWidth === 0) {
-					return;
-				}
-				const index = Math.round(carousel.scrollLeft / carousel.clientWidth);
-				if (index < 0 || index >= active_media_types.length) {
-					return;
-				}
-				current_tab_index = index;
-				current_medium = active_media_types[index] ?? active_media_types[0] ?? 'movies';
-			} else {
-				const medium_to_select =
-					event?.medium ??
-					event?.detail?.medium ??
-					active_media_types[current_tab_index] ??
-					active_media_types[0];
-				if (!active_media_types.includes(medium_to_select)) {
-					return;
-				}
-				current_medium = medium_to_select;
-				current_tab_index = getTabIndexFromMediaType(medium_to_select);
-				carousel.scrollLeft = current_tab_index * carousel.clientWidth;
-			}
-			// YearBar Data
-			if (current_mode != 1) {
-				years_in_db = getYearsForCurrentMedium(current_year);
-				current_year =
-					years_in_db.find((obj) => obj.active == true)?.year || String(new Date().getFullYear());
-			} else {
-				years_in_db = years_in_db.slice(-1);
-			}
-			form_text = get_media_type_display_label(current_medium);
-			// Year Filter
-			if (isNaN(Number(current_year))) {
-				for (let [index, media] of total_media_data.entries()) {
-					media_data[index] = media;
-				}
-			} else {
-				for (let [index, media] of total_media_data.entries()) {
-					media_data[index] = media.filter((obj) => obj.added?.substring(0, 4) == current_year);
-				}
-			}
-			for (let [index, media] of media_data.entries()) {
-				media_data_unfiltered[index] = media;
-			}
-			applySortingToVisibleData();
-		}, 20);
+		}
+		for (let [index, media] of media_data.entries()) {
+			media_data_unfiltered[index] = media;
+		}
+		applySortingToVisibleData();
 	}
 	// Handle the switch between the modes Media-Log, Backlog and Stats
 	async function handleModeSwitch(event: any) {
@@ -892,7 +875,7 @@
 	<title>Media-Logging</title>
 </svelte:head>
 <div class="flex h-full flex-col">
-	<nav class="sticky top-0 right-0 left-0 z-30 shrink-0">
+	<nav class="relative z-30 shrink-0">
 		<ModeSelectionBar {current_mode} onSwitchMode={handleModeSwitch} />
 		<MediaSelectionBar
 			onSwitchMedium={handleMediaSwitch}
@@ -909,7 +892,8 @@
 		<!-- Entries -->
 		<div
 			bind:this={carousel}
-			onscroll={handleMediaSwitch}
+			onscroll={handleCarouselScroll}
+			onscrollend={syncCarouselSelection}
 			class="scrollbar-hide carousel h-full w-full overflow-y-auto"
 		>
 			{#each active_media_types as media_type}
@@ -931,7 +915,6 @@
 						on:refresh={() => reloadVisibleMedia(current_mode === 1 ? 'Gesamt' : current_year)}
 						on:challenge_updated={handleChallengeUpdated}
 						on:challenge_deleted={handleChallengeDeleted}
-						on:swipe={handleMediaSwitch}
 						on:fetchmore={fetchMoreData}
 					></CardList>
 				</div>

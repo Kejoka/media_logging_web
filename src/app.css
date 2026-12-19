@@ -34,6 +34,16 @@ html {
 	background-color: var(--color-base-300);
 }
 
+.app-shell nav {
+	padding-left: env(safe-area-inset-left, 0px);
+	padding-right: env(safe-area-inset-right, 0px);
+	background-color: var(--color-base-300);
+}
+
+.app-shell nav [role='tab'] {
+	-webkit-tap-highlight-color: transparent;
+}
+
 /* Keep every modal clear of the sticky bars and consistently tappable on mobile. */
 .modal {
 	box-sizing: border-box;
