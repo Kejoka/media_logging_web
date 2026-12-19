@@ -288,7 +288,9 @@
 	</main>
 
 	{#if $toastMessages.length > 0}
-		<div class="fixed top-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2">
+		<div
+			class="fixed top-[calc(var(--app-top)+1rem)] right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md flex-col gap-2"
+		>
 			{#each $toastMessages as toast (toast.id)}
 				<div
 					class="pointer-events-auto alert shadow-lg"

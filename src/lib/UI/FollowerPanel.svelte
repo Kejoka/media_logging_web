@@ -174,11 +174,11 @@
 {/if}
 
 <div
-	class="fixed top-14 right-6 z-50 w-96 max-w-[calc(100vw-3rem)] transition-all duration-300 sm:right-4 sm:max-w-[calc(100vw-2rem)] {isOpen
+	class="header-panel fixed right-6 z-50 w-96 max-w-[calc(100vw-3rem)] transition-all duration-300 sm:right-4 sm:max-w-[calc(100vw-2rem)] {isOpen
 		? 'translate-x-0 opacity-100'
 		: 'pointer-events-none translate-x-full opacity-0'}"
 >
-	<div class="flex max-h-[calc(100vh-5rem)] flex-col rounded-lg bg-base-300 shadow-2xl">
+	<div class="flex flex-col rounded-lg bg-base-300 shadow-2xl">
 		<div class="flex items-center justify-between border-b border-base-100 px-4 py-3">
 			<div>
 				<h2 class="text-lg font-semibold">Community</h2>

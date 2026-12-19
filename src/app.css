@@ -12,6 +12,8 @@
 	/* This app is authored as dark-only; do not let mobile browsers auto-invert its colors. */
 	color-scheme: only dark;
 	accent-color: var(--color-accent);
+	--safe-top: env(safe-area-inset-top, 0px);
+	--app-top: var(--safe-top);
 }
 
 html,
@@ -33,10 +35,38 @@ html {
 	background-color: var(--color-base-300);
 }
 
-/* Give installed iOS apps a solid header all the way to the status bar. */
+/* WebKit can blur roughly 44px below the safe area on Home Screen launches.
+   Keep that band solid from first paint, even before the signed-in nav mounts. */
+.ios-status-bar {
+	display: none;
+}
+
+@media (orientation: portrait) {
+	html.ios-standalone {
+		--app-top: calc(var(--safe-top) + 44px);
+	}
+
+	.ios-standalone .ios-status-bar {
+		display: block;
+		position: fixed;
+		inset: 0 0 auto;
+		z-index: 20;
+		height: var(--app-top);
+		background-color: var(--color-base-300);
+	}
+}
+
 .app-shell > nav,
 .app-shell > main:first-child {
-	padding-top: env(safe-area-inset-top, 0px);
+	padding-top: var(--app-top);
+}
+
+.header-panel {
+	top: calc(var(--app-top) + 3.5rem);
+}
+
+.header-panel > div {
+	max-height: calc(100dvh - var(--app-top) - 5rem - env(safe-area-inset-bottom, 0px));
 }
 
 .app-shell nav {
