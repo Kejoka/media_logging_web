@@ -1,3 +1,10 @@
+import {
+	gameSearchQuery,
+	gameSearchDetails,
+	tmdbSearchUrl,
+	bookSearchUrls,
+	fetchSearchJson
+} from '#lib/server/search.js';
 import { musicSearchParams, musicPage, type MusicReleaseGroup } from '#lib/musicSearch.js';
 import {
 	PRIVATE_IGDB_CLIENT,
@@ -13,7 +20,7 @@ import type { mediaObject, MovieResult, TvResult } from '#lib/dbUtils.js';
 import movieGenres from '#lib/movieGenres.js';
 import tvGenres from '#lib/tvGenres.js';
 import { delay, format_music_genres } from '#lib/utils.js';
-import { CoverArtArchiveApi, MusicBrainzApi } from 'musicbrainz-api';
+import { MusicBrainzApi } from 'musicbrainz-api';
 
 const RETRIES: number = 3;
 const OPENLIBRARY_CONTACT_EMAIL = PRIVATE_OPENLIBRARY_CONTACT_EMAIL;
@@ -24,7 +31,6 @@ const musicBrainzApi = new MusicBrainzApi({
 	appVersion: import.meta.env.VITE_APP_VERSION || '0.0.1',
 	appContactInfo: MUSICBRAINZ_CONTACT
 });
-const coverArtArchiveApi = new CoverArtArchiveApi();
 
 type OpenLibraryDoc = {
 	key?: string;
@@ -216,7 +222,7 @@ function titleRelevance(title: string, query: string) {
 	if (normalizedTitle.includes(normalizedQuery)) return 0.82;
 	const queryTokens = normalizedQuery.split(' ');
 	const titleTokens = new Set(normalizedTitle.split(' '));
-	return queryTokens.filter((token) => titleTokens.has(token)).length / queryTokens.length;
+	return (0.75 * queryTokens.filter((token) => titleTokens.has(token)).length) / queryTokens.length;
 }
 
 function mergeBookResults(results: mediaObject[], query: string) {
@@ -237,9 +243,9 @@ function mergeBookResults(results: mediaObject[], query: string) {
 			merged.set(key, combined);
 		}
 	}
-	return [...merged.values()]
-		.sort((a, b) => titleRelevance(b.title || '', query) - titleRelevance(a.title || '', query))
-		.slice(0, 20);
+	return [...merged.values()].sort(
+		(a, b) => titleRelevance(b.title || '', query) - titleRelevance(a.title || '', query)
+	);
 }
 
 function toMusicReleaseDate(value?: string) {
@@ -270,6 +276,7 @@ function mapMusicReleaseGroupToMedia(group: MusicReleaseGroup): mediaObject | nu
 
 	return {
 		mbid: group.id,
+		image: `https://coverartarchive.org/release-group/${encodeURIComponent(group.id)}/front-250`,
 		title: group.title,
 		artist: group['artist-credit']
 			?.map((credit) => credit.name?.trim())
@@ -282,19 +289,6 @@ function mapMusicReleaseGroupToMedia(group: MusicReleaseGroup): mediaObject | nu
 	};
 }
 
-async function addMusicCoverArt(medium: mediaObject): Promise<mediaObject> {
-	if (!medium.mbid) return medium;
-
-	try {
-		const covers = await coverArtArchiveApi.getReleaseGroupCovers(medium.mbid);
-		const frontCover = covers.images.find((image) => image.front) ?? covers.images[0];
-		return { ...medium, image: frontCover?.thumbnails?.['250'] || undefined };
-	} catch (error) {
-		console.warn(`Cover art unavailable for MusicBrainz release group ${medium.mbid}`, error);
-		return medium;
-	}
-}
-
 /** @type {import('./$types').RequestHandler} */
 export async function POST({ request, locals: { supabase, safeGetSession } }) {
 	const { session } = await safeGetSession();
@@ -304,22 +298,17 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 		last_search_page: number;
 		current_medium: string;
 	};
-	const search_val = request_body.search_val;
+	const search_val = request_body.search_val?.trim() ?? '';
 	const search_author = request_body.search_author?.trim() ?? '';
 	const search_page = request_body.last_search_page;
 	const current_medium = request_body.current_medium;
-	let search_results: mediaObject[] = [];
-
-	const params = {
-		adult: false,
-		query: search_val,
-		language: 'de-DE',
-		page: search_page
-	};
+	if (!search_val && !(current_medium === 'books' && search_author)) return Response.json([]);
+	if (!Number.isSafeInteger(search_page) || search_page < 1)
+		return Response.json([], { status: 400 });
 	let try_count = 0;
-	let res, raw_res;
 	while (try_count < RETRIES) {
 		try {
+			const search_results: mediaObject[] = [];
 			switch (current_medium) {
 				case 'games':
 					// IGDB tokens can expire between requests. We keep one shared token in Supabase
@@ -349,7 +338,6 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 								[token: string]: any;
 							};
 							try {
-								console.log('New token received - ', token_refresh_request);
 								const res = await supabase.from('igdb_store').insert({
 									token: token_refresh_request.access_token,
 									created: sync_timestamp.toISOString(),
@@ -383,7 +371,6 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 									[token: string]: any;
 								};
 								try {
-									console.log('Received new token - ', token_refresh_request);
 									const res = await supabase
 										.from('igdb_store')
 										.update({
@@ -403,17 +390,19 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 							}
 						}
 					} else {
+						if (!PRIVATE_IGDB_TOKEN) throw new Error('Missing IGDB token');
 						igdb_token = PRIVATE_IGDB_TOKEN;
 					}
-					res = await fetch('https://api.igdb.com/v4/games', {
+					const res = await fetch('https://api.igdb.com/v4/games', {
 						method: 'POST',
 						headers: {
 							'Client-ID': PRIVATE_IGDB_CLIENT,
 							Authorization: `Bearer ${igdb_token}`,
 							Accept: 'application/json'
 						},
-						body: `fields name, cover.image_id, platforms.abbreviation, genres.name, first_release_date, total_rating; where (name ~ *\"${search_val}\"* & game_type = (0,2,4,8,9,10,11) & version_parent = 'null' & cover != 'null); sort first_release_date desc; limit 20; offset ${(search_page - 1) * 20};`
+						body: gameSearchQuery(search_val, search_page)
 					});
+					if (!res.ok) throw new Error(`IGDB returned ${res.status}`);
 					const igdb_search_response: any[] = await res.json();
 					igdb_search_response.forEach((result) => {
 						let release_date_iso_format;
@@ -429,145 +418,73 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 						result.genres?.forEach((genre: { id: number; name: string }) => {
 							genres.push(genre.name);
 						});
-						let platforms: string[] = [];
-						result.platforms?.forEach((platform: { id: number; abbreviation: string }) => {
-							platforms.push(platform.abbreviation);
-						});
 						search_results.push({
 							igdbid: result.id,
 							title: result.name,
 							image: `https://images.igdb.com/igdb/image/upload/t_cover_big/${result.cover.image_id}.jpg`,
 							release: release_date_iso_format,
 							genres: genres.join(', '),
-							platforms: platforms.join(', '),
+							...gameSearchDetails(result),
 							averagerating: result.total_rating
 						} as mediaObject);
 					});
 					return new Response(JSON.stringify(search_results));
 				case 'movies':
-					raw_res = await fetch(
-						`https://api.themoviedb.org/3/search/movie?query=${params.query}&include_adult=${params.adult}&language=${params.language}&page=${params.page}&api_key=${PRIVATE_TMDB_V3_KEY}`
+				case 'shows': {
+					const movie = current_medium === 'movies';
+					const url = tmdbSearchUrl(
+						movie ? 'movie' : 'tv',
+						search_val,
+						search_page,
+						PRIVATE_TMDB_V3_KEY
 					);
-					res = (await raw_res.json()) as { results: MovieResult[] };
-					(res.results as MovieResult[]).forEach((result) => {
-						let iso_release;
-						if (result.release_date && !isNaN(new Date(result.release_date).getTime())) {
-							iso_release = new Date(result.release_date).toISOString();
-						} else {
-							iso_release = null;
-						}
-						let genres: string[] = [];
-						result.genre_ids?.forEach((genre_id) => {
-							if (movieGenres.genres[movieGenres.genres.findIndex((obj) => obj.id == genre_id)]) {
-								genres.push(
-									movieGenres.genres[movieGenres.genres.findIndex((obj) => obj.id == genre_id)].name
-								);
-							}
-						});
-						search_results.push({
-							tmdbid: result.id,
-							title: result.title,
-							image: `https://image.tmdb.org/t/p/w154/${result.poster_path}`,
-							release: iso_release,
-							genres: genres.join(', '),
-							averagerating: result.vote_average
-						} as mediaObject);
-					});
-					return new Response(JSON.stringify(search_results));
-				case 'shows':
-					raw_res = await fetch(
-						`https://api.themoviedb.org/3/search/tv?query=${params.query}&include_adult=${params.adult}&language=${params.language}&page=${params.page}&api_key=${PRIVATE_TMDB_V3_KEY}`
+					const { results } = await fetchSearchJson<{ results: (MovieResult | TvResult)[] }>(url);
+					const genres = movie ? movieGenres.genres : tvGenres.genres;
+					return Response.json(
+						results.map((result) => {
+							const film = result as MovieResult;
+							const show = result as TvResult;
+							const date = movie ? film.release_date : show.first_air_date;
+							return {
+								tmdbid: result.id,
+								title: movie ? film.title || film.original_title : show.name || show.original_name,
+								image: result.poster_path
+									? `https://image.tmdb.org/t/p/w154/${result.poster_path.replace(/^\/+/, '')}`
+									: undefined,
+								release: date && !isNaN(Date.parse(date)) ? new Date(date).toISOString() : null,
+								genres: (result.genre_ids || [])
+									.map((id) => genres.find((genre) => genre.id === id)?.name)
+									.filter(Boolean)
+									.join(', '),
+								averagerating: result.vote_average
+							};
+						})
 					);
-					res = (await raw_res.json()) as { results: TvResult[] };
-					(res.results as TvResult[]).forEach((result) => {
-						let iso_release;
-						if (result.first_air_date && !isNaN(new Date(result.first_air_date).getTime())) {
-							iso_release = new Date(result.first_air_date).toISOString();
-						} else {
-							iso_release = null;
-						}
-						let genres: string[] = [];
-						result.genre_ids?.forEach((genre_id) => {
-							if (tvGenres.genres[tvGenres.genres.findIndex((obj) => obj.id == genre_id)]) {
-								genres.push(
-									tvGenres.genres[tvGenres.genres.findIndex((obj) => obj.id == genre_id)].name
-								);
-							}
-						});
-						search_results.push({
-							tmdbid: result.id,
-							title: result.name,
-							image: `https://image.tmdb.org/t/p/w154/${result.poster_path}`,
-							release: iso_release,
-							genres: genres.join(', '),
-							averagerating: result.vote_average
-						} as mediaObject);
-					});
-					return new Response(JSON.stringify(search_results));
-				case 'books':
-					const books_url = new URL('https://openlibrary.org/search.json');
-					books_url.searchParams.set('q', search_val);
-					if (search_author) books_url.searchParams.set('author', search_author);
-					books_url.searchParams.set('page', String(search_page));
-					books_url.searchParams.set('limit', '20');
-					books_url.searchParams.set(
-						'fields',
-						[
-							'key',
-							'title',
-							'subtitle',
-							'author_name',
-							'first_publish_year',
-							'first_publish_date',
-							'cover_i',
-							'number_of_pages_median',
-							'ratings_average',
-							'subject'
-						].join(',')
+				}
+				case 'books': {
+					const { openLibrary, google } = bookSearchUrls(
+						search_val,
+						search_author,
+						search_page,
+						PRIVATE_GOOGLE_BOOKS_KEY
 					);
-					const googleQuery = search_author
-						? `${search_val} inauthor:${search_author}`
-						: search_val;
-					const googleUrl = new URL('https://www.googleapis.com/books/v1/volumes?q=search+terms');
-					googleUrl.searchParams.set('q', googleQuery);
-					const extra_params = {
-						maxResults: 20,
-						startIndex: (search_page - 1) * 20,
-						orderBy: 'relevance',
-						projection: 'full'
-					};
-					for (const [key, value] of Object.entries(extra_params)) {
-						books_url.searchParams.set(key, String(value));
-					}
-					googleUrl.searchParams.set('key', PRIVATE_GOOGLE_BOOKS_KEY);
-
-					const [openLibraryResult, googleResult] = await Promise.allSettled([
-						fetch(books_url.toString(), { headers: getOpenLibraryHeaders() }),
-						fetch(googleUrl.toString())
+					const [libraryResult, googleResult] = await Promise.allSettled([
+						fetchSearchJson<OpenLibrarySearchResponse>(openLibrary, getOpenLibraryHeaders()).then(
+							(data) => (data.docs ?? []).map(mapOpenLibraryDocToMedia)
+						),
+						fetchSearchJson<GoogleBooksResponse>(google).then((data) =>
+							(data.items ?? []).map(mapGoogleBookToMedia)
+						)
 					]);
-					const candidates: mediaObject[] = [];
-					if (openLibraryResult.status === 'fulfilled' && openLibraryResult.value.ok) {
-						const book_res = (await openLibraryResult.value.json()) as OpenLibrarySearchResponse;
-						candidates.push(
-							...(book_res.docs || [])
-								.map(mapOpenLibraryDocToMedia)
-								.filter((book): book is mediaObject => Boolean(book))
-						);
-					} else {
-						console.warn('OpenLibrary book search unavailable');
+					if (libraryResult.status === 'rejected' && googleResult.status === 'rejected') {
+						throw new Error('Both book providers unavailable');
 					}
-					if (googleResult.status === 'fulfilled' && googleResult.value.ok) {
-						const google_res = (await googleResult.value.json()) as GoogleBooksResponse;
-						candidates.push(
-							...(google_res.items || [])
-								.map(mapGoogleBookToMedia)
-								.filter((book): book is mediaObject => Boolean(book))
-						);
-					} else {
-						console.warn('Google Books search unavailable');
-					}
-					search_results.push(...mergeBookResults(candidates, search_val));
-					return new Response(JSON.stringify(search_results));
+					const candidates = [libraryResult, googleResult]
+						.flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+						.filter((book): book is mediaObject => book !== null);
+					// Both providers advance independently. Truncating the merged page loses books.
+					return Response.json(mergeBookResults(candidates, search_val));
+				}
 				case 'music': {
 					const params = musicSearchParams(search_val, search_page);
 					if (!params) return Response.json([]);
@@ -579,18 +496,15 @@ export async function POST({ request, locals: { supabase, safeGetSession } }) {
 					const candidates = musicPage(groups, search_val, search_page)
 						.map(mapMusicReleaseGroupToMedia)
 						.filter((item): item is mediaObject => item !== null);
-					return Response.json(await Promise.all(candidates.map(addMusicCoverArt)));
+					return Response.json(candidates);
 				}
 				default:
-					break;
+					return Response.json([], { status: 400 });
 			}
-		} catch (error) {
-			console.log(`Error on Endpoint getSearchSuggestions: ${error}`);
-			// Retry after 50ms
-			console.log(`Retrying in 1s..`);
-			await delay(1000);
+		} catch {
+			try_count++;
+			if (try_count < RETRIES) await delay(1000);
 		}
-		try_count++;
 	}
-	return new Response(`No success fetching search suggestions after ${RETRIES} retries`);
+	return Response.json({ error: 'Search unavailable' }, { status: 502 });
 }

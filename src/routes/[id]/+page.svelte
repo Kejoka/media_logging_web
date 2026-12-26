@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GameSearchDetails from '#lib/UI/GameSearchDetails.svelte';
 	import CardList from '#lib/UI/Cards/cardList.svelte';
 	import YearBar from '#lib/UI/yearBar.svelte';
 	import { getYears, type mediaObject, type tvSeason } from '#lib/dbUtils.js';
@@ -93,6 +94,7 @@
 	let form_text: string = get_media_type_display_label(current_medium);
 	let loading = false;
 	let last_search_page = 1;
+	let suggestionRequestId = 0;
 	// Media data variables
 	let total_media_data: mediaObject[][] = [];
 	let years_in_db: { year: string; active: boolean }[] = [];
@@ -413,6 +415,7 @@
 	onDestroy(() => {
 		clearTimeout(swipe_timeout);
 		clearTimeout(input_timeout);
+		suggestionRequestId++;
 		media_request_id++;
 	});
 
@@ -513,35 +516,66 @@
 		}
 	}
 
-	// Handles input changes in the add medium form
+	async function selectSuggestion(suggestion: mediaObject) {
+		last_selection = suggestion;
+		if (current_mode == 0 && current_medium != 'shows') {
+			date_modal.checked = true;
+		} else if (current_medium == 'shows') {
+			const res = await fetch('/api/v1/getSeasonDetails', {
+				method: 'POST',
+				body: JSON.stringify({ id: suggestion.tmdbid }),
+				headers: {
+					'Content-Type': 'application/json'
+				}
+			});
+			current_season_suggestions = await res.json();
+			season_select_modal.checked = true;
+		} else {
+			addMedium(2);
+		}
+	}
+
+	function resetSuggestions() {
+		clearTimeout(input_timeout);
+		suggestionRequestId++;
+		last_search_page = 1;
+		current_suggestions = [];
+		loading = false;
+	}
+
 	function handleInput() {
+		resetSuggestions();
 		if (!is_online) {
 			current_suggestions = [{ title: search_val, release: new Date().toISOString() }];
 			return;
 		}
+		if (!search_val.trim() && !(current_medium === 'books' && search_author.trim())) return;
 		loading = true;
-		current_suggestions = [];
-		last_search_page = 1;
-		clearTimeout(input_timeout);
-		input_timeout = setTimeout(async () => {
-			try {
-				const res = await fetch('/api/v1/getSearchSuggestions', {
-					method: 'POST',
-					body: JSON.stringify({ search_val, search_author, last_search_page, current_medium }),
-					headers: {
-						'Content-Type': 'application/json'
-					}
-				});
-				if (!res.ok) {
-					throw new Error('Suchvorschläge konnten nicht geladen werden.');
-				}
-				current_suggestions = await res.json();
-			} catch (error) {
+		input_timeout = setTimeout(() => void loadSuggestions(1), 1000);
+	}
+
+	async function loadSuggestions(page: number) {
+		const requestId = ++suggestionRequestId;
+		const medium = current_medium;
+		loading = true;
+		try {
+			const res = await fetch('/api/v1/getSearchSuggestions', {
+				method: 'POST',
+				body: JSON.stringify({ search_val, search_author, last_search_page: page, current_medium }),
+				headers: { 'Content-Type': 'application/json' }
+			});
+			if (!res.ok) throw new Error('Suchvorschläge konnten nicht geladen werden.');
+			const results = (await res.json()) as mediaObject[];
+			if (requestId !== suggestionRequestId || medium !== current_medium) return;
+			last_search_page = results.length ? page : -1;
+			current_suggestions = page === 1 ? results : [...current_suggestions, ...results];
+		} catch (error) {
+			if (requestId === suggestionRequestId && medium === current_medium) {
 				showSupabaseError(error, 'Suchvorschläge konnten nicht geladen werden.');
-			} finally {
-				loading = false;
 			}
-		}, 1000);
+		} finally {
+			if (requestId === suggestionRequestId) loading = false;
+		}
 	}
 	// The filter is applied on the server before pagination, so it also finds entries
 	// that are not part of the currently loaded page.
@@ -596,35 +630,15 @@
 	}
 	// Handles reaching the end of the current suggestions and lazy loads more suggestions
 	async function handleSuggestionScroll(e: Event) {
-		const scrollTop = (e.target as HTMLElement).scrollTop;
-		const scrollHeight = (e.target as HTMLElement).scrollHeight;
-		const clientHeight = (e.target as HTMLElement).clientHeight;
-		const scroll_progress = scrollTop / (scrollHeight - clientHeight);
-		if (scroll_progress == 1 && !loading && last_search_page != -1) {
-			loading = true;
-			last_search_page += 1;
-			try {
-				const res = await fetch('/api/v1/getSearchSuggestions', {
-					method: 'POST',
-					body: JSON.stringify({ search_val, search_author, last_search_page, current_medium }),
-					headers: {
-						'Content-Type': 'application/json'
-					}
-				});
-				if (!res.ok) {
-					throw new Error('Suchvorschläge konnten nicht geladen werden.');
-				}
-				const json_res = (await res.json()) as mediaObject[];
-				if (json_res.length != 0) {
-					current_suggestions = [...current_suggestions, ...json_res];
-				} else {
-					last_search_page = -1;
-				}
-			} catch (error) {
-				showSupabaseError(error, 'Suchvorschläge konnten nicht geladen werden.');
-			} finally {
-				loading = false;
-			}
+		const { scrollTop, scrollHeight, clientHeight } = e.target as HTMLElement;
+		if (
+			scrollHeight - clientHeight - scrollTop <= 1 &&
+			!loading &&
+			last_search_page !== -1 &&
+			current_suggestions.length &&
+			is_online
+		) {
+			await loadSuggestions(last_search_page + 1);
 		}
 	}
 
@@ -935,57 +949,51 @@
 						/>
 					</label>
 				{/if}
-				<div class="scrollbar-hide max-h-[40vh] overflow-y-auto" onscroll={handleSuggestionScroll}>
+				<div
+					class="scrollbar-hide max-h-[40vh] overflow-y-auto"
+					class:space-y-2={current_medium === 'games'}
+					onscroll={handleSuggestionScroll}
+				>
 					{#each current_suggestions as suggestion}
-						<button
-							class="btn mb-3 h-fit w-full py-2"
-							onclick={async () => {
-								last_selection = suggestion;
-								if (current_mode == 0 && current_medium != 'shows') {
-									date_modal.checked = true;
-								} else if (current_medium == 'shows') {
-									const res = await fetch('/api/v1/getSeasonDetails', {
-										method: 'POST',
-										body: JSON.stringify({ id: suggestion.tmdbid }),
-										headers: {
-											'Content-Type': 'application/json'
-										}
-									});
-									current_season_suggestions = await res.json();
-									season_select_modal.checked = true;
-								} else {
-									addMedium(2);
-								}
-							}}
-						>
-							<div class="flex w-full items-center gap-3 text-left">
-								<img
-									src={suggestion.image || '/placeholder.png'}
-									alt=""
-									class="h-16 w-11 shrink-0 rounded bg-base-200 object-cover"
-									onerror={usePlaceholderImage}
-								/>
-								<div class="min-w-0 flex-1">
-									<p class="line-clamp-2 text-base font-bold">
-										{`${suggestion.title} (${new Date(suggestion.release || 404).getFullYear()})`}
-									</p>
-									{#if suggestion.author != undefined}
-										<p class="line-clamp-1 text-sm">Von: {suggestion.author || ''}</p>
-									{/if}
-									{#if current_medium === 'music'}
-										<p class="line-clamp-1 text-sm">
-											{suggestion.artist || 'Unbekannter Künstler'} · {suggestion.music_type ===
-											'ep'
-												? 'EP'
-												: suggestion.music_type === 'single'
-													? 'Single'
-													: 'Album'}
+						{#if current_medium === 'games'}
+							<GameSearchDetails {suggestion} onSelect={() => selectSuggestion(suggestion)} />
+						{:else}
+							<button
+								class="btn mb-3 h-fit w-full py-2"
+								onclick={() => selectSuggestion(suggestion)}
+							>
+								<div class="flex w-full items-center gap-3 text-left">
+									<img
+										loading="lazy"
+										src={suggestion.image || '/placeholder.png'}
+										alt=""
+										class="h-16 w-11 shrink-0 rounded bg-base-200 object-cover"
+										onerror={usePlaceholderImage}
+									/>
+									<div class="min-w-0 flex-1">
+										<p class="line-clamp-2 text-base font-bold">
+											{suggestion.title}{suggestion.release
+												? ` (${new Date(suggestion.release).getUTCFullYear()})`
+												: ''}
 										</p>
-									{/if}
-									<p class="line-clamp-1 text-sm">{suggestion.genres || ''}</p>
+										{#if suggestion.author != undefined}
+											<p class="line-clamp-1 text-sm">Von: {suggestion.author || ''}</p>
+										{/if}
+										{#if current_medium === 'music'}
+											<p class="line-clamp-1 text-sm">
+												{suggestion.artist || 'Unbekannter Künstler'} · {suggestion.music_type ===
+												'ep'
+													? 'EP'
+													: suggestion.music_type === 'single'
+														? 'Single'
+														: 'Album'}
+											</p>
+										{/if}
+										<p class="line-clamp-1 text-sm">{suggestion.genres || ''}</p>
+									</div>
 								</div>
-							</div>
-						</button>
+							</button>
+						{/if}
 					{/each}
 					{#if loading && is_online}
 						<div class="flex">
@@ -1144,12 +1152,11 @@
 		<button
 			class="add-entry-button btn relative z-20 h-fit overflow-visible rounded-none rounded-t-lg border-none bg-base-100 pb-2 text-2xl shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.3),0_-4px_6px_-4px_rgba(0,0,0,0.3)] btn-neutral hover:bg-base-200"
 			onclick={() => {
-				last_search_page = 1;
+				resetSuggestions();
 				search_val = '';
 				search_author = '';
 				selected_date = new Date();
 				search_modal.checked = true;
-				current_suggestions = [];
 			}}
 		>
 			+

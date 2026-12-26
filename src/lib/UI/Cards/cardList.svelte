@@ -1,4 +1,5 @@
 <script lang="ts">
+	import GameSearchDetails from '#lib/UI/GameSearchDetails.svelte';
 	import { goto } from '$app/navigation';
 	import JustWatch_Logo from '../../Icons/justwatch.svelte';
 	import TvCard from './tvCard.svelte';
@@ -546,6 +547,7 @@
 	}
 
 	function scheduleReplacementSearch() {
+		++replacementSearchRequestId;
 		if (replacementSearchTimer) {
 			clearTimeout(replacementSearchTimer);
 		}
@@ -562,7 +564,7 @@
 	}
 
 	async function searchReplacement(query: string) {
-		const requestId = ++replacementSearchRequestId;
+		const requestId = replacementSearchRequestId;
 		try {
 			const res = await fetch('/api/v1/getSearchSuggestions', {
 				method: 'POST',
@@ -575,8 +577,9 @@
 				})
 			});
 			if (!res.ok) throw new Error('Suchvorschläge konnten nicht geladen werden.');
+			const results = (await res.json()) as mediaObject[];
 			if (requestId === replacementSearchRequestId) {
-				replacementSuggestions = (await res.json()) as mediaObject[];
+				replacementSuggestions = results;
 			}
 		} catch (error) {
 			if (requestId === replacementSearchRequestId) {
@@ -2096,26 +2099,31 @@
 						{:else if replacementSuggestions.length > 0}
 							<div class="mt-3 max-h-56 space-y-2 overflow-y-auto">
 								{#each replacementSuggestions as suggestion (suggestion.igdbid || suggestion.tmdbid || suggestion.gbid || suggestion.mbid || suggestion.title)}
-									<button
-										type="button"
-										class="btn h-auto min-h-0 w-full justify-start py-2 text-left whitespace-normal"
-										on:click={() => replaceMetadata(suggestion)}
-									>
-										<img
-											src={suggestion.image || '/placeholder.png'}
-											alt=""
-											class="h-12 w-8 shrink-0 rounded bg-base-200 object-cover"
-											on:error={usePlaceholderImage}
-										/>
-										<span class="min-w-0">
-											<span class="line-clamp-1 block font-semibold">{suggestion.title}</span>
-											<span class="line-clamp-1 block text-xs font-normal opacity-70">
-												{new Date(suggestion.release || '').getFullYear() || 'Unbekannt'}
-												{suggestion.author ? ` · ${suggestion.author}` : ''}
-												{suggestion.artist ? ` · ${suggestion.artist}` : ''}
+									{#if current_medium === 'games'}
+										<GameSearchDetails {suggestion} onSelect={() => replaceMetadata(suggestion)} />
+									{:else}
+										<button
+											type="button"
+											class="btn h-auto min-h-0 w-full justify-start py-2 text-left whitespace-normal"
+											on:click={() => replaceMetadata(suggestion)}
+										>
+											<img
+												loading="lazy"
+												src={suggestion.image || '/placeholder.png'}
+												alt=""
+												class="h-12 w-8 shrink-0 rounded bg-base-200 object-cover"
+												on:error={usePlaceholderImage}
+											/>
+											<span class="min-w-0">
+												<span class="line-clamp-1 block font-semibold">{suggestion.title}</span>
+												<span class="line-clamp-1 block text-xs font-normal opacity-70">
+													{new Date(suggestion.release || '').getFullYear() || 'Unbekannt'}
+													{suggestion.author ? ` · ${suggestion.author}` : ''}
+													{suggestion.artist ? ` · ${suggestion.artist}` : ''}
+												</span>
 											</span>
-										</span>
-									</button>
+										</button>
+									{/if}
 								{/each}
 							</div>
 						{/if}

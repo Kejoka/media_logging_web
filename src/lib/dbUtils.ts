@@ -57,6 +57,7 @@ export type mediaObject = {
 	rating?: number;
 	backlogged?: number;
 	platforms?: string;
+	gameTypeLabel?: string;
 	trophy?: number;
 	notes?: string;
 	is_rewatch?: boolean;

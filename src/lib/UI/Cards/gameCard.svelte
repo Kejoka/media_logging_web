@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PlatformIcons from '../PlatformIcons.svelte';
 	import ReviewReactions from '../ReviewReactions.svelte';
 	import { type mediaObject, type OfflineChangeObject } from '#lib/dbUtils.ts';
 	import { createEventDispatcher, onMount } from 'svelte';
@@ -230,7 +231,7 @@
 					</div>
 				{/if}
 				<div
-					class="card-body justify-center pl-2"
+					class="card-body min-w-0 justify-center pl-2"
 					role="button"
 					tabindex="0"
 					on:click={() => {
@@ -254,7 +255,9 @@
 							<p class="line-clamp-1 max-w-fit text-sm font-light">{medium.genres}</p>
 						{/if}
 						{#if medium.platforms}
-							<p class="line-clamp-1 max-w-fit text-sm font-light">{medium.platforms}</p>
+							<div class="flex h-5 items-center">
+								<PlatformIcons platforms={medium.platforms} />
+							</div>
 						{/if}
 						{#if medium.release}
 							<p class="line-clamp-1 text-sm font-light">
@@ -286,6 +289,12 @@
 				{/if}
 			</div>
 			<div class="collapse-content px-2 pt-0">
+				{#if medium.platforms}
+					<p class="mt-3 text-sm wrap-anywhere text-base-content/75">
+						<span class="font-semibold text-base-content">Plattformen</span>
+						{medium.platforms}
+					</p>
+				{/if}
 				{#if visibleNotes.length > 0}
 					<div class="chat-header mt-3">Review-Notizen:</div>
 					{#each visibleNotes as bubble, index (index)}
